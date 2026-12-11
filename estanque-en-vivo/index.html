@@ -100,6 +100,38 @@
   .donor-list .count { font-weight: 800; font-variant-numeric: tabular-nums; color: #ffe98a; }
   .donor-list .empty { color: #8fb0d4; font-size: 11px; line-height: 1.4; margin: 2px 0 0; }
 
+  /* Guía de regalos: qué activa cada donación, siempre visible bajo las listas */
+  .gift-guide {
+    flex: none;
+    padding: 8px 10px calc(10px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+    background: linear-gradient(180deg, rgba(10,26,48,.96), rgba(6,17,34,.98));
+    border-top: 1px solid rgba(255,217,122,.22);
+  }
+  .gift-guide h3 {
+    margin: 0 2px 7px; font-size: 12px; font-weight: 800; color: #ffe9ad;
+  }
+  .gift-guide ul {
+    list-style: none; margin: 0; padding: 0;
+    display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px;
+  }
+  .gift-guide li {
+    grid-column: span 2;
+    display: flex; align-items: center; gap: 6px; min-width: 0;
+    background: rgba(150,200,255,.09);
+    border: 1px solid rgba(170,215,255,.18);
+    border-radius: 12px; padding: 5px 7px;
+  }
+  .gift-guide li.wide { grid-column: span 3; }
+  .gift-guide svg { flex: none; width: 27px; height: 27px; }
+  .gift-guide .g-text { min-width: 0; font-size: 11px; line-height: 1.28; color: #cfe6ff; }
+  .gift-guide .g-text b { display: block; font-size: 11.5px; color: #fff; }
+  .gift-guide .g-text b .coin {
+    display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+    margin: 0 1px; vertical-align: -1px;
+    background: radial-gradient(circle at 35% 32%, #fff3b0, #ffc93c 62%, #e89b12);
+    box-shadow: inset 0 0 0 1.5px rgba(150,90,0,.4);
+  }
+
   .live-row {
     position: absolute; top: 12px; left: 12px; right: 12px;
     display: flex; align-items: flex-start; gap: 8px; pointer-events: none; z-index: 5;
@@ -279,8 +311,7 @@
   .hearts-row .heart-ico.pop { animation: heart-pop .38s ease; }
   @keyframes heartbeat { 0%,100% { transform: scale(1); } 18% { transform: scale(1.22); } 36% { transform: scale(1.02); } 52% { transform: scale(1.14); } }
   @keyframes heart-pop { 0% { transform: scale(1); } 40% { transform: scale(1.65); } 100% { transform: scale(1); } }
-  .hearts-count { font-size: 19px; font-weight: 850; color: #fff; font-variant-numeric: tabular-nums; line-height: 1; }
-  .hearts-goal { margin-left: auto; font-size: 12px; font-weight: 750; color: #ffc9d8; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .hearts-goal { margin-left: auto; font-size: 13px; font-weight: 800; color: #ffc9d8; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .hearts-track { margin-top: 8px; height: 8px; border-radius: 999px; background: rgba(255,255,255,.16); overflow: hidden; }
   .hearts-fill { height: 100%; width: 0%; border-radius: 999px; background: linear-gradient(90deg, #ff8fab, #ff4d6d); transition: width .25s ease; }
   .hearts-caption { margin-top: 6px; font-size: 10.5px; line-height: 1.3; color: #ffd6e2; }
@@ -463,13 +494,12 @@
     <div class="hearts-hud" aria-label="Corazones del público">
       <div class="hearts-row">
         <svg class="heart-ico" id="heartIco" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" fill="#ff4d6d"/></svg>
-        <span class="hearts-count" id="heartsCount">0</span>
         <span class="hearts-goal" id="heartsGoal">0/50 ❤</span>
       </div>
       <div class="hearts-track"><div class="hearts-fill" id="heartsFill"></div></div>
       <div class="hearts-caption">Cada 50 ❤ nace una luciérnaga gratis</div>
     </div>
-    <div class="heart-celebration" id="heartCelebration" aria-hidden="true"><span id="heartCelebrationText">¡500 corazones!</span><small>Gracias por tanto cariño ❤</small></div>
+    <div class="heart-celebration" id="heartCelebration" aria-hidden="true"><span id="heartCelebrationText">¡La luna celebra!</span><small>Gracias por tanto cariño ❤</small></div>
 
     <div class="dedication" id="dedication" aria-hidden="true">
       <div class="halo"></div>
@@ -505,6 +535,65 @@
         <p class="empty" id="boardCoinsEmpty">Sin donaciones aún en esta sesión.</p>
       </section>
     </aside>
+
+    <section class="gift-guide" aria-label="Qué activa cada regalo">
+      <h3>¿Qué activa cada regalo?</h3>
+      <ul>
+        <li>
+          <svg viewBox="0 0 48 48" aria-hidden="true">
+            <path d="M24 26c0 8-1 13-3 18" stroke="#7fe0a8" stroke-width="3" fill="none" stroke-linecap="round"/>
+            <path d="M22 36c-5 1-9-2-10-7 5-1 9 2 10 7Z" fill="#4caf7d"/>
+            <path d="M24 6c6 0 10 4 10 10 0 7-5 11-10 11S14 23 14 16c0-6 4-10 10-10Z" fill="#f06292"/>
+            <path d="M24 11c3.4 0 6 2.4 6 5.6 0 3.8-2.7 6.4-6 6.4s-6-2.6-6-6.4C18 13.4 20.6 11 24 11Z" fill="#f48fb1"/>
+            <path d="M24 15.5c1.8 0 3.2 1.3 3.2 3 0 2-1.4 3.4-3.2 3.4s-3.2-1.4-3.2-3.4c0-1.7 1.4-3 3.2-3Z" fill="#c2185b"/>
+          </svg>
+          <span class="g-text"><b>Rosa · <span class="coin"></span>1</b>Tu luciérnaga con tu nombre</span>
+        </li>
+        <li>
+          <svg viewBox="0 0 48 48" aria-hidden="true">
+            <path d="M15 21h18l-7.2 22a2 2 0 0 1-3.6 0L15 21Z" fill="#e0a458"/>
+            <path d="M17.5 27l11 5M30.5 27l-11 5M19.5 34l8 3.6M28.5 34l-8 3.6" stroke="#b97e3a" stroke-width="1.7" stroke-linecap="round"/>
+            <circle cx="24" cy="14" r="10.5" fill="#ffb7d1"/>
+            <path d="M13.5 16c2.5 3 5 1.6 7 3.4 1.8 1.6 3.6.4 5.2-.8 1.9-1.4 4.4-.6 6.3 1.2 1.2-3.4.4-7-1.8-9.4-3.8-4.2-11-3.6-14.6.8-1.8 2.2-2.5 3.2-2.1 4.8Z" fill="#ffd1e0"/>
+            <circle cx="24" cy="5.5" r="3.2" fill="#e0456e"/>
+            <circle cx="20" cy="13" r="1.7" fill="#5b1030"/><circle cx="28" cy="13" r="1.7" fill="#5b1030"/>
+            <path d="M21.8 17c.7.8 1.4 1.2 2.2 1.2s1.5-.4 2.2-1.2" stroke="#5b1030" stroke-width="1.7" fill="none" stroke-linecap="round"/>
+          </svg>
+          <span class="g-text"><b>Cono · <span class="coin"></span>1</b>Ranita bebé · 2 mordidas</span>
+        </li>
+        <li>
+          <svg viewBox="0 0 48 48" aria-hidden="true">
+            <path d="M24 42S7 30.5 7 17.8C7 11 12 7 17.6 7c3 0 5.2 1.5 6.4 3.4C25.2 8.5 27.4 7 30.4 7 36 7 41 11 41 17.8 41 30.5 24 42 24 42Z" fill="#ffffff" stroke="#ffb3c6" stroke-width="2"/>
+            <circle cx="18" cy="24" r="2.1" fill="#5b1030"/><circle cx="30" cy="24" r="2.1" fill="#5b1030"/>
+            <path d="M20.5 29.5c1 1.2 2.2 1.8 3.5 1.8s2.5-.6 3.5-1.8" stroke="#5b1030" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+            <circle cx="13.5" cy="27.5" r="2.3" fill="#ffb3c6" opacity=".8"/><circle cx="34.5" cy="27.5" r="2.3" fill="#ffb3c6" opacity=".8"/>
+          </svg>
+          <span class="g-text"><b>Heart Me · <span class="coin"></span>5</b>Rana cazadora · 5 mordidas</span>
+        </li>
+        <li class="wide">
+          <svg viewBox="0 0 48 48" aria-hidden="true">
+            <path d="M16 10l2.8-4.8L22.5 9l1.5-5.5L25.5 9l3.7-3.8L32 10l-1.3 4H17.3L16 10Z" fill="#ffe082" stroke="#b97e10" stroke-width="1.4" stroke-linejoin="round"/>
+            <circle cx="24" cy="30" r="15" fill="#e8a65c"/>
+            <path d="M24 15c8.3 0 15 6.7 15 15 0 1.6-.3 3.2-.8 4.6-2.2-.4-3-2-4.7-2-2 0-2.6 2.2-4.8 2.2s-2.7-2.4-4.7-2.4-2.6 2.4-4.7 2.4-2.7-2.2-4.8-2.2c-1.7 0-2.5 1.6-4.7 2-.5-1.4-.8-3-.8-4.6 0-8.3 6.7-15 15-15Z" fill="#f48fb1"/>
+            <circle cx="24" cy="30" r="5.2" fill="#8a4b12"/>
+            <g stroke-linecap="round" stroke-width="2.2">
+              <path d="M15 22l3 1.5" stroke="#fff"/><path d="M31 20l2.6 2" stroke="#ffe082"/>
+              <path d="M35 28l-3 .8" stroke="#7fe0a8"/><path d="M13.5 30l3-.6" stroke="#b39ddb"/>
+            </g>
+          </svg>
+          <span class="g-text"><b>Dona · <span class="coin"></span>30</b>Rana épica dorada · 15 mordidas</span>
+        </li>
+        <li class="wide">
+          <svg viewBox="0 0 48 48" aria-hidden="true">
+            <path d="M8 8l14 12M5 15l11 8M13 4l10 10" stroke="#ffe082" stroke-width="2.2" stroke-linecap="round" opacity=".85"/>
+            <path d="M31 44s-13-8.8-13-18.6c0-5.2 3.9-8.4 8.2-8.4 2.3 0 4 1.1 4.8 2.6.8-1.5 2.5-2.6 4.8-2.6 4.3 0 8.2 3.2 8.2 8.4C44 35.2 31 44 31 44Z" fill="#ff8fab" transform="translate(-7 -3) scale(.92)"/>
+            <path d="M40 5l1.2 3.1L44.3 9.3l-3.1 1.2L40 13.6l-1.2-3.1-3.1-1.2 3.1-1.2L40 5Z" fill="#fff9c4"/>
+            <circle cx="42" cy="30" r="1.8" fill="#ffe082"/><circle cx="6" cy="26" r="1.5" fill="#fff"/>
+          </svg>
+          <span class="g-text"><b>Corazones con las manos · <span class="coin"></span>100</b>Lluvia de estrellas</span>
+        </li>
+      </ul>
+    </section>
   </section>
 
   <!-- Panel de control -->
@@ -612,7 +701,7 @@
         <li><span class="tag heartme">HEART ME · 5</span><b>Tu rana cazadora se queda en el estanque:</b> tiene 5 mordidas y las va usando una a una. Al llenarse se duerme con un «Zzz» y se marcha, dejando su sitio a otra rana.</li>
         <li><span class="tag dona">DONA · 30</span><b>La rana épica, reina del estanque:</b> dorada con corona, más grande, caza más rápido y tiene 15 mordidas.</li>
         <li><span class="tag lluvia">LLUVIA DE ESTRELLAS · 100</span><b>Corazones con las manos y el cielo se abre:</b> estrella fugaz, lluvia de 12 luciérnagas doradas con tu nombre y dedicatoria grande en pantalla.</li>
-        <li><span class="tag corazones">CORAZONES ❤ · GRATIS</span><b>Los toques de la pantalla también cuentan:</b> cada 50 corazones nace una luciérnaga ambiental gratis y el estanque brilla un instante; cada 500, la luna celebra con lluvia de estrellitas. La barrita rosa muestra cuánto falta para la próxima.</li>
+        <li><span class="tag corazones">CORAZONES ❤ · GRATIS</span><b>Los toques de la pantalla también cuentan:</b> cada 50 corazones nace una luciérnaga ambiental gratis y el estanque brilla un instante; cada 500, la luna celebra con lluvia de estrellitas. La barrita rosa muestra solo el avance colectivo hacia la próxima luciérnaga: nadie ve el total acumulado ni cuántos corazones tocó cada quien.</li>
         <li><span class="tag turno">TURNO</span>En el estanque caben <b>5 ranas a la vez</b> (la ranita bebé también cuenta). Si está lleno, tu rana espera en la cola visible y entra en cuanto una se marche.</li>
       </ul>
     </section>
@@ -1243,9 +1332,10 @@
   }
 
   /* ---------------- Corazones (me gusta gratuitos) ---------------- */
+  /* Solo se muestra el avance colectivo hacia la próxima luciérnaga (x/50);
+     el total acumulado y los likes de cada persona nunca se enseñan. */
   function updateHeartsHud() {
     var since = heartsTotal % 50;
-    document.getElementById("heartsCount").textContent = heartsTotal.toLocaleString("es");
     document.getElementById("heartsGoal").textContent = since + "/50 ❤";
     document.getElementById("heartsFill").style.width = (since / 50 * 100) + "%";
   }
@@ -1260,7 +1350,7 @@
     if (heartParticles.length > 90) heartParticles.splice(0, heartParticles.length - 90);
   }
   var heartCelebrationTimer = null;
-  function celebrateMoon(milestone) {
+  function celebrateMoon() {
     moonBoost = 1;
     pondGlow = 1;
     shootingStars.push({ x: rand(W * .55, W * .95), y: rand(H * .05, H * .16), t: 0, dur: 1.25 });
@@ -1277,14 +1367,13 @@
     }
     for (var h = 0; h < 14; h++) spawnHeartParticle();
     var box = document.getElementById("heartCelebration");
-    document.getElementById("heartCelebrationText").textContent =
-      "¡" + milestone.toLocaleString("es") + " corazones!";
+    document.getElementById("heartCelebrationText").textContent = "¡La luna celebra!";
     box.classList.add("show");
     clearTimeout(heartCelebrationTimer);
     heartCelebrationTimer = setTimeout(function () { box.classList.remove("show"); }, 4200);
     soundLluvia();
-    pushFeed("¡<b>" + milestone.toLocaleString("es") + " corazones</b>! La luna celebra con el estanque · gracias",
-             milestone + " corazones. La luna brilla y caen estrellitas. Gracias.");
+    pushFeed("¡<b>La luna celebra</b> con el estanque! Gracias por tanto cariño",
+             "La luna brilla y caen estrellitas. Gracias por tanto cariño.");
   }
   function addHearts(n, silent) {
     if (n <= 0) return;
@@ -1305,7 +1394,7 @@
       }
     }
     var crossed500 = Math.floor(heartsTotal / 500) - Math.floor(before / 500);
-    if (crossed500 > 0) celebrateMoon(Math.floor(heartsTotal / 500) * 500);
+    if (crossed500 > 0) celebrateMoon();
     updateHeartsHud();
   }
 
