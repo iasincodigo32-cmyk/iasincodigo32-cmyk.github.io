@@ -1,0 +1,2380 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<link rel="icon" href="data:," />
+<title>Estanque en vivo</title>
+<style>
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    font-family: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", sans-serif;
+    color: #eef6ff;
+    background:
+      radial-gradient(900px 520px at 18% -8%, rgba(64, 110, 190, .38), transparent 62%),
+      radial-gradient(760px 520px at 92% 8%, rgba(111, 76, 190, .30), transparent 60%),
+      linear-gradient(180deg, #071426 0%, #081a30 52%, #061221 100%);
+    padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+  }
+  button, input { font: inherit; }
+  button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  button:focus-visible, input:focus-visible { outline: 3px solid #ffd97a; outline-offset: 2px; }
+
+  .wrap {
+    width: min(1120px, 100%);
+    margin: 0 auto;
+    padding: 14px 14px 28px;
+    display: grid;
+    gap: 16px;
+    grid-template-columns: minmax(0, 540px) minmax(320px, 420px);
+    justify-content: center;
+    align-items: start;
+  }
+
+  /* ---------- Escena ---------- */
+  .stage {
+    position: relative;
+    width: min(100%, calc(92dvh * 9 / 16));
+    aspect-ratio: 9 / 16;
+    justify-self: center;
+    border-radius: 28px;
+    overflow: hidden;
+    background: #0a1e38;
+    box-shadow: 0 24px 60px rgba(0,0,0,.5), 0 0 0 1px rgba(160,205,255,.18), inset 0 0 0 1px rgba(255,255,255,.05);
+    display: flex; flex-direction: column;
+  }
+  .pond-area { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; }
+  .pond-area canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+  /* Listas de donadores, siempre visibles bajo el estanque */
+  .donor-strip {
+    flex: none; height: 184px;
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px;
+    padding: 11px 12px 12px;
+    background: linear-gradient(180deg, rgba(16,38,66,.92), rgba(8,22,42,.96));
+    border-top: 1px solid rgba(255,217,122,.28);
+  }
+  .donor-list { min-width: 0; }
+  .donor-list h3 {
+    margin: 0 0 7px; min-height: 29px;
+    font-size: 12px; line-height: 1.2; font-weight: 800; color: #dceeff;
+    display: flex; align-items: flex-start; gap: 5px;
+  }
+  .donor-list h3 .dot { flex: none; width: 8px; height: 8px; border-radius: 50%; margin-top: 3px; }
+  .donor-list h3 .dot.vivas { background: #ffe98a; box-shadow: 0 0 8px 2px rgba(255,220,110,.7); }
+  .donor-list h3 .dot.cazadoras { background: #7fe0a8; box-shadow: 0 0 8px 2px rgba(110,230,160,.5); }
+  .donor-list h3 .dot.top {
+    background: radial-gradient(circle at 35% 32%, #fff3b0, #ffc93c 62%, #e89b12);
+    box-shadow: inset 0 0 0 1.5px rgba(150,90,0,.4);
+  }
+  .donor-list ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+  .donor-list li {
+    display: flex; align-items: center; gap: 5px;
+    background: rgba(150,200,255,.08); border: 1px solid rgba(150,200,255,.10);
+    border-radius: 8px; padding: 2.5px 7px 2.5px 4px;
+    font-size: 12px; line-height: 1.25; min-height: 21px;
+  }
+  .donor-list li.leader {
+    background: linear-gradient(90deg, rgba(255,201,60,.34), rgba(255,160,40,.14));
+    border-color: rgba(255,217,122,.65);
+    box-shadow: 0 0 12px rgba(255,201,60,.28);
+    font-weight: 800; color: #fff6d8;
+  }
+  .donor-list .rank {
+    flex: none; width: 17px; text-align: center;
+    font-size: 11px; font-weight: 800; color: #9dbede;
+  }
+  .donor-list li.leader .rank { font-size: 12px; }
+  .donor-list .who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 650; }
+  .donor-list .count { font-weight: 800; font-variant-numeric: tabular-nums; color: #ffe98a; }
+  .donor-list .empty { color: #8fb0d4; font-size: 11px; line-height: 1.4; margin: 2px 0 0; }
+
+  .live-row {
+    position: absolute; top: 12px; left: 12px; right: 12px;
+    display: flex; align-items: flex-start; gap: 8px; pointer-events: none; z-index: 5;
+  }
+  .live-badge {
+    display: inline-flex; align-items: center; gap: 7px;
+    background: rgba(190, 24, 54, .92); color: #fff;
+    font-weight: 800; font-size: 12.5px; letter-spacing: .04em;
+    padding: 7px 11px; border-radius: 999px;
+    box-shadow: 0 6px 18px rgba(0,0,0,.35);
+  }
+  .live-badge .dot { width: 8px; height: 8px; border-radius: 50%; background: #fff; animation: pulse 1.4s ease-in-out infinite; }
+  .live-badge small { font-weight: 600; opacity: .85; letter-spacing: 0; }
+  @keyframes pulse { 0%,100% { opacity: 1; transform: scale(1);} 50% { opacity: .45; transform: scale(.78);} }
+  .viewers {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: rgba(6, 18, 34, .55); backdrop-filter: blur(6px);
+    border: 1px solid rgba(170,215,255,.25);
+    font-size: 12.5px; font-weight: 700; padding: 7px 11px; border-radius: 999px;
+  }
+  .viewers svg { width: 15px; height: 15px; }
+  .stage-btns { margin-left: auto; display: flex; gap: 8px; pointer-events: auto; }
+  .sound-btn {
+    width: 40px; height: 40px; border-radius: 50%;
+    border: 1px solid rgba(170,215,255,.35);
+    background: rgba(6, 18, 34, .55); backdrop-filter: blur(6px);
+    color: #eaf5ff; display: grid; place-items: center;
+  }
+  .sound-btn svg { width: 20px; height: 20px; }
+  .sound-btn .slash { display: none; }
+  .sound-btn.muted .waves { display: none; }
+  .sound-btn.muted .slash { display: block; }
+  .music-btn { color: #b9d4f2; }
+  .music-btn .slash { display: block; }
+  .music-btn[aria-pressed="true"] {
+    color: #3a2403; border-color: rgba(255,217,122,.8);
+    background: linear-gradient(180deg, #ffd97a, #f5a623);
+    box-shadow: 0 0 16px rgba(255,201,60,.45);
+  }
+  .music-btn[aria-pressed="true"] .slash { display: none; }
+
+  .stats {
+    position: absolute; top: 58px; left: 12px; z-index: 5;
+    display: flex; flex-wrap: wrap; gap: 7px; pointer-events: none; max-width: calc(100% - 24px);
+  }
+  .chip {
+    display: inline-flex; align-items: center; gap: 7px;
+    background: rgba(6, 18, 34, .52); backdrop-filter: blur(6px);
+    border: 1px solid rgba(170,215,255,.22);
+    border-radius: 999px; padding: 6px 11px 6px 8px;
+    font-size: 12.5px; font-weight: 650; color: #dceeff;
+  }
+  .chip b { font-size: 14px; color: #fff; font-variant-numeric: tabular-nums; }
+  .chip .glow-dot { width: 10px; height: 10px; border-radius: 50%; background: #ffe98a; box-shadow: 0 0 10px 3px rgba(255,220,110,.75); }
+  .chip .frog-dot { width: 10px; height: 10px; border-radius: 50%; background: #7fe0a8; box-shadow: 0 0 8px 2px rgba(110,230,160,.55); }
+  .chip .coin-dot {
+    width: 14px; height: 14px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 32%, #fff3b0, #ffc93c 62%, #e89b12);
+    box-shadow: inset 0 0 0 2px rgba(150,90,0,.35);
+  }
+  .frog-queue {
+    position: absolute; top: 134px; left: 12px; z-index: 5;
+    display: none; max-width: calc(100% - 24px);
+    background: rgba(74, 52, 4, .66); backdrop-filter: blur(6px);
+    border: 1px solid rgba(255,217,122,.55);
+    border-radius: 999px; padding: 6px 12px;
+    font-size: 12.5px; font-weight: 700; color: #ffeec2;
+    pointer-events: none;
+  }
+  .frog-queue.show { display: block; }
+
+  .feed {
+    position: absolute; left: 12px; bottom: 14px; z-index: 5;
+    display: flex; flex-direction: column; gap: 6px; pointer-events: none;
+    max-width: min(52%, 270px);
+  }
+  .feed-item {
+    background: rgba(6, 18, 34, .58); backdrop-filter: blur(6px);
+    border: 1px solid rgba(170,215,255,.20);
+    border-radius: 14px; padding: 7px 11px;
+    font-size: 13px; line-height: 1.35; color: #e7f3ff;
+    animation: feed-in .35s ease both;
+  }
+  .feed-item b { color: #ffe98a; }
+  .feed-item.out { opacity: 0; transition: opacity .6s ease; }
+  @keyframes feed-in { from { opacity: 0; transform: translateY(8px);} to { opacity: 1; transform: none;} }
+
+  .dedication {
+    position: absolute; inset: 0; z-index: 6; pointer-events: none;
+    display: grid; place-items: center; text-align: center; padding: 24px;
+    opacity: 0; transform: scale(.94); transition: opacity .45s ease, transform .45s ease;
+  }
+  .dedication.show { opacity: 1; transform: scale(1); }
+  .dedication .halo {
+    position: absolute; width: 78%; aspect-ratio: 1; border-radius: 50%;
+    background: radial-gradient(circle, rgba(255,214,110,.34), rgba(255,214,110,.08) 55%, transparent 72%);
+  }
+  .dedication p { position: relative; margin: 0; }
+  .dedication .small { font-size: 14px; letter-spacing: .22em; text-transform: uppercase; color: #ffe9ad; font-weight: 700; }
+  .dedication .name {
+    font-family: Georgia, "Times New Roman", serif; font-style: italic;
+    font-size: clamp(38px, 11vw, 58px); line-height: 1.08; color: #fff8dd;
+    text-shadow: 0 0 26px rgba(255,205,90,.85), 0 3px 14px rgba(0,0,0,.45);
+    margin: 8px 0 6px; overflow-wrap: anywhere;
+  }
+  .dedication .sub { font-size: 15.5px; color: #fdf3cf; text-shadow: 0 2px 10px rgba(0,0,0,.6); }
+
+  /* ---------- Panel ---------- */
+  .panel { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+  .card {
+    background: linear-gradient(180deg, rgba(23,48,80,.72), rgba(12,30,54,.78));
+    border: 1px solid rgba(150,200,255,.18);
+    border-radius: 22px; padding: 16px;
+    box-shadow: 0 14px 34px rgba(0,0,0,.32);
+  }
+  .card h2 { margin: 0 0 4px; font-size: 19px; letter-spacing: .01em; }
+  .card .hint { margin: 0 0 13px; font-size: 13.5px; line-height: 1.45; color: #b9d4f2; }
+
+  label.field-label { display: block; font-size: 13px; font-weight: 750; color: #cfe6ff; margin-bottom: 7px; }
+  .name-input {
+    width: 100%; min-height: 48px; border-radius: 14px;
+    border: 1px solid rgba(150,200,255,.32);
+    background: rgba(5,16,30,.62); color: #fff;
+    padding: 11px 14px; font-size: 16px;
+  }
+  .name-input::placeholder { color: #7fa3c9; }
+
+  .gifts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 13px; }
+  .gift {
+    border: 1px solid rgba(255,255,255,.16); border-radius: 18px;
+    padding: 13px 6px 11px; min-height: 112px;
+    color: #fff; display: flex; flex-direction: column; align-items: center; gap: 3px;
+    transition: transform .12s ease, filter .12s ease;
+  }
+  .gift:active { transform: scale(.96); }
+  .gift:hover { filter: brightness(1.1); }
+  .gift svg { width: 40px; height: 40px; }
+  .gift .g-name { font-weight: 800; font-size: 15px; }
+  .gift .g-cost { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 700; opacity: .92; }
+  .gift .g-cost i {
+    width: 13px; height: 13px; border-radius: 50%; display: inline-block;
+    background: radial-gradient(circle at 35% 32%, #fff3b0, #ffc93c 62%, #e89b12);
+    box-shadow: inset 0 0 0 2px rgba(150,90,0,.35);
+  }
+  .gift .g-effect { font-size: 11.5px; line-height: 1.3; opacity: .88; padding: 0 2px; }
+  .gift.rosa    { background: linear-gradient(165deg, #b8325f, #7e1d42); }
+  .gift.cono    { background: linear-gradient(165deg, #d977a6, #8a4b6b); }
+  .gift.heartme { background: linear-gradient(165deg, #2e8f66, #175c3e); }
+  .gift.dona    { background: linear-gradient(165deg, #d98a3a, #8a4b12); }
+  .gift.lluvia  { background: linear-gradient(165deg, #6a4fc4, #38236e); grid-column: span 2; min-height: 100px; }
+
+  /* Corazones (me gusta) en pantalla */
+  .hearts-hud {
+    position: absolute; right: 12px; bottom: 14px; z-index: 5;
+    width: 138px; padding: 9px 12px 10px; border-radius: 18px;
+    background: rgba(46, 10, 28, .58); backdrop-filter: blur(6px);
+    border: 1px solid rgba(255, 150, 180, .38);
+    box-shadow: 0 8px 22px rgba(0,0,0,.32);
+    pointer-events: none;
+  }
+  .hearts-row { display: flex; align-items: center; gap: 7px; }
+  .hearts-row .heart-ico { width: 22px; height: 22px; flex: none; animation: heartbeat 1.25s ease-in-out infinite; transform-origin: center; }
+  .hearts-row .heart-ico.pop { animation: heart-pop .38s ease; }
+  @keyframes heartbeat { 0%,100% { transform: scale(1); } 18% { transform: scale(1.22); } 36% { transform: scale(1.02); } 52% { transform: scale(1.14); } }
+  @keyframes heart-pop { 0% { transform: scale(1); } 40% { transform: scale(1.65); } 100% { transform: scale(1); } }
+  .hearts-count { font-size: 19px; font-weight: 850; color: #fff; font-variant-numeric: tabular-nums; line-height: 1; }
+  .hearts-goal { margin-left: auto; font-size: 12px; font-weight: 750; color: #ffc9d8; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .hearts-track { margin-top: 8px; height: 8px; border-radius: 999px; background: rgba(255,255,255,.16); overflow: hidden; }
+  .hearts-fill { height: 100%; width: 0%; border-radius: 999px; background: linear-gradient(90deg, #ff8fab, #ff4d6d); transition: width .25s ease; }
+  .hearts-caption { margin-top: 6px; font-size: 10.5px; line-height: 1.3; color: #ffd6e2; }
+  .heart-celebration {
+    position: absolute; left: 50%; top: 24%; z-index: 7; pointer-events: none;
+    transform: translate(-50%, -50%) scale(.9); opacity: 0;
+    transition: opacity .4s ease, transform .4s ease;
+    text-align: center; padding: 14px 22px; border-radius: 22px;
+    background: rgba(58, 12, 34, .66); backdrop-filter: blur(6px);
+    border: 1px solid rgba(255, 170, 195, .6);
+    box-shadow: 0 0 34px rgba(255, 90, 140, .45);
+    font-size: clamp(21px, 6vw, 30px); font-weight: 850; color: #fff0f5; white-space: nowrap;
+  }
+  .heart-celebration.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  .heart-celebration small { display: block; margin-top: 3px; font-size: 14px; font-weight: 700; color: #ffc9d8; }
+
+  .tap-btn {
+    width: 100%; min-height: 58px; margin-top: 12px; border-radius: 18px;
+    border: 1px solid rgba(255, 170, 195, .65);
+    background: linear-gradient(180deg, #ff6b8f, #d81b60);
+    color: #fff; font-weight: 850; font-size: 18px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+    box-shadow: 0 10px 24px rgba(216, 27, 96, .35);
+    touch-action: none; user-select: none; -webkit-user-select: none;
+    transition: transform .1s ease, filter .1s ease;
+  }
+  .tap-btn:active { transform: scale(.97); filter: brightness(1.12); }
+  .tap-btn small { font-size: 12px; font-weight: 700; opacity: .92; }
+
+  .auto-btn {
+    width: 100%; min-height: 52px; margin-top: 12px; border-radius: 16px;
+    border: 1px solid rgba(255,217,122,.55);
+    background: linear-gradient(180deg, rgba(255,201,60,.22), rgba(255,160,40,.14));
+    color: #ffe9ad; font-weight: 800; font-size: 15.5px;
+    display: inline-flex; align-items: center; justify-content: center; gap: 9px;
+  }
+  .auto-btn .dot { width: 10px; height: 10px; border-radius: 50%; background: #ffd97a; }
+  .auto-btn[aria-pressed="true"] { background: linear-gradient(180deg, #ffc93c, #f59e1b); color: #3a2403; border-color: transparent; }
+  .auto-btn[aria-pressed="true"] .dot { background: #b91c3f; animation: pulse 1.1s ease-in-out infinite; }
+  .auto-note { margin: 9px 2px 0; font-size: 12.5px; color: #9dbede; text-align: center; }
+
+
+  .how { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 9px; font-size: 13.5px; line-height: 1.45; color: #c9def6; }
+  .how b { color: #fff; }
+  .how .tag {
+    display: inline-block; font-size: 11px; font-weight: 800; letter-spacing: .05em;
+    padding: 2px 8px; border-radius: 999px; margin-right: 6px; vertical-align: 1px; color: #fff;
+  }
+  .tag.rosa { background: #b8325f; } .tag.cono { background: #c95d8f; } .tag.heartme { background: #2e8f66; }
+  .tag.corazones { background: #e0456e; }
+  .tag.dona { background: #d98a3a; color: #3a2403; } .tag.lluvia { background: #6a4fc4; }
+  .tag.turno { background: #33506e; }
+
+  .note { font-size: 13px; line-height: 1.55; color: #a9c6e6; margin: 0; }
+  .note b { color: #dceeff; }
+  .reset-btn {
+    align-self: center; min-height: 40px; padding: 8px 16px; border-radius: 999px;
+    background: transparent; border: 1px solid rgba(150,200,255,.3); color: #b9d4f2;
+    font-size: 13.5px; font-weight: 700;
+  }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  @media (max-width: 900px) {
+    .wrap { grid-template-columns: minmax(0, 540px); padding: 10px 10px 26px; }
+    .stage { width: min(100%, calc(86dvh * 9 / 16)); border-radius: 24px; }
+  }
+  @media (max-width: 420px) {
+    .gift { min-height: 106px; }
+    .gift .g-effect { font-size: 10.5px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .live-badge .dot, .auto-btn[aria-pressed="true"] .dot, .hearts-row .heart-ico { animation: none; }
+    .feed-item { animation: none; }
+    .dedication { transition: opacity .2s ease; transform: none; }
+  }
+
+  /* ---------- Modo en vivo (?vivo=1): pantalla de transmisión ---------- */
+  .conn-status {
+    display: none; align-items: center; gap: 6px;
+    background: rgba(6, 18, 34, .55); backdrop-filter: blur(6px);
+    border: 1px solid rgba(170,215,255,.25);
+    font-size: 12px; font-weight: 700; color: #dceeff;
+    padding: 7px 11px; border-radius: 999px;
+  }
+  .conn-status .cdot { width: 8px; height: 8px; border-radius: 50%; background: #ffb340; animation: pulse 1.1s ease-in-out infinite; }
+  .conn-status.connected .cdot { background: #4ade80; animation: none; box-shadow: 0 0 8px 2px rgba(74,222,128,.55); }
+  .conn-status.reconnecting .cdot { background: #ff5d73; }
+
+  .tap-sound {
+    position: absolute; left: 50%; top: 46%; z-index: 8; pointer-events: none;
+    transform: translate(-50%, -50%);
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    text-align: center; padding: 16px 26px; border-radius: 26px;
+    background: rgba(6, 20, 38, .68); backdrop-filter: blur(7px);
+    border: 1px solid rgba(255,217,122,.65);
+    box-shadow: 0 0 34px rgba(255,201,60,.35), 0 14px 34px rgba(0,0,0,.4);
+    font-size: 19px; font-weight: 850; color: #fff6d8;
+    animation: tap-breathe 1.8s ease-in-out infinite;
+  }
+  .tap-sound[hidden] { display: none; }
+  .tap-sound small { font-size: 13px; font-weight: 650; color: #cfe6ff; }
+  @keyframes tap-breathe {
+    0%, 100% { transform: translate(-50%, -50%) scale(1); }
+    50% { transform: translate(-50%, -50%) scale(1.045); }
+  }
+
+  body.vivo { padding-bottom: 0; background: #061221; }
+  body.vivo .wrap { grid-template-columns: minmax(0, 1fr); width: 100%; padding: 0; gap: 0; }
+  body.vivo .panel { display: none; }
+  body.vivo .stage {
+    width: min(100vw, calc(100dvh * 9 / 16));
+    height: 100dvh; aspect-ratio: auto;
+    border-radius: 0; box-shadow: none;
+  }
+  body.vivo .viewers, body.vivo .stats { display: none; }
+  body.vivo .conn-status { display: inline-flex; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .tap-sound, .conn-status .cdot { animation: none; }
+  }
+</style>
+</head>
+<body>
+<main class="wrap">
+
+  <!-- Escena del en vivo -->
+  <section class="stage" aria-label="Estanque nocturno de Rain Notes con luciérnagas">
+    <div class="pond-area">
+    <canvas id="pond"></canvas>
+
+    <div class="live-row">
+      <span class="live-badge"><span class="dot"></span>EN VIVO <small id="liveBadgeNote">simulado</small></span>
+      <span class="conn-status" id="connStatus" role="status"><span class="cdot"></span><span id="connStatusText">conectando…</span></span>
+      <span class="viewers" title="Espectadores simulados">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+        <span id="viewers">128</span>
+      </span>
+      <span class="stage-btns">
+        <button class="sound-btn music-btn" id="musicBtn" type="button" aria-pressed="false" aria-label="Encender música de ambiente" title="Música de ambiente">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 18V6l10-2v11" />
+            <circle cx="6.5" cy="18" r="2.5" fill="currentColor" stroke="none"/>
+            <circle cx="16.5" cy="15" r="2.5" fill="currentColor" stroke="none"/>
+            <path class="slash" d="m4 4 16 16"/>
+          </svg>
+        </button>
+        <button class="sound-btn" id="soundBtn" type="button" aria-pressed="true" aria-label="Silenciar efectos de sonido" title="Efectos de sonido">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M11 5 6 9H3v6h3l5 4V5Z" fill="currentColor" stroke="none"/>
+            <path class="waves" d="M15.5 9.5a4 4 0 0 1 0 5M18 7a7.5 7.5 0 0 1 0 10"/>
+            <path class="slash" d="m16 9 6 6M22 9l-6 6"/>
+          </svg>
+        </button>
+      </span>
+    </div>
+
+    <div class="stats" aria-label="Marcadores del estanque">
+      <span class="chip"><span class="glow-dot"></span>Luciérnagas <b id="statAlive">0</b></span>
+      <span class="chip"><span class="frog-dot"></span>Ranas <b id="statFrogs">0/5</b></span>
+      <span class="chip"><span class="frog-dot"></span>Comidas <b id="statEaten">0</b></span>
+      <span class="chip"><span class="coin-dot"></span>Monedas <b id="statCoins">0</b></span>
+    </div>
+    <div class="frog-queue" id="frogQueue" aria-live="polite"></div>
+
+    <div class="hearts-hud" aria-label="Corazones del público">
+      <div class="hearts-row">
+        <svg class="heart-ico" id="heartIco" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" fill="#ff4d6d"/></svg>
+        <span class="hearts-count" id="heartsCount">0</span>
+        <span class="hearts-goal" id="heartsGoal">0/50 ❤</span>
+      </div>
+      <div class="hearts-track"><div class="hearts-fill" id="heartsFill"></div></div>
+      <div class="hearts-caption">Cada 50 ❤ nace una luciérnaga gratis</div>
+    </div>
+    <div class="heart-celebration" id="heartCelebration" aria-hidden="true"><span id="heartCelebrationText">¡500 corazones!</span><small>Gracias por tanto cariño ❤</small></div>
+
+    <div class="dedication" id="dedication" aria-hidden="true">
+      <div class="halo"></div>
+      <p>
+        <span class="small">Lluvia de estrellas de</span><br>
+        <span class="name" id="dedicationName">—</span><br>
+        <span class="sub">El estanque entero brilla para ti</span>
+      </p>
+    </div>
+
+    <div class="feed" id="feed" aria-live="polite"></div>
+
+    <div class="tap-sound" id="tapSound" hidden>
+      <span>♪ Toca para activar el sonido</span>
+      <small>La música de ambiente empezará suavecito</small>
+    </div>
+    </div>
+
+    <aside class="donor-strip" aria-label="Listas de donadores">
+      <section class="donor-list">
+        <h3><span class="dot vivas"></span>Luciérnagas vivas</h3>
+        <ol id="boardAlive"></ol>
+        <p class="empty" id="boardAliveEmpty">Sin luciérnagas aún. Una rosa enciende la primera.</p>
+      </section>
+      <section class="donor-list">
+        <h3><span class="dot cazadoras"></span>Cazadoras</h3>
+        <ol id="boardEaten"></ol>
+        <p class="empty" id="boardEatenEmpty">Sin mordidas aún. Un cono o un Heart Me trae una rana.</p>
+      </section>
+      <section class="donor-list">
+        <h3><span class="dot top"></span>Top donadores</h3>
+        <ol id="boardCoins"></ol>
+        <p class="empty" id="boardCoinsEmpty">Sin donaciones aún en esta sesión.</p>
+      </section>
+    </aside>
+  </section>
+
+  <!-- Panel de control -->
+  <div class="panel">
+    <section class="card">
+      <h2>Donaciones simuladas</h2>
+      <p class="hint">Toca un regalo y mira lo que pasa en el estanque. Escribe un nombre o déjalo vacío y llegará un donador sorpresa.</p>
+
+      <label class="field-label" for="donorName">Nombre del donador</label>
+      <input class="name-input" id="donorName" type="text" maxlength="18" autocomplete="off"
+             placeholder="Ej.: Sofi, o vacío = sorpresa" />
+
+      <div class="gifts">
+        <button class="gift rosa" id="giftRosa" type="button">
+          <svg viewBox="0 0 48 48" aria-hidden="true">
+            <path d="M24 26c0 8-1 13-3 18" stroke="#7fe0a8" stroke-width="3" fill="none" stroke-linecap="round"/>
+            <path d="M22 36c-5 1-9-2-10-7 5-1 9 2 10 7Z" fill="#4caf7d"/>
+            <path d="M24 6c6 0 10 4 10 10 0 7-5 11-10 11S14 23 14 16c0-6 4-10 10-10Z" fill="#f06292"/>
+            <path d="M24 11c3.4 0 6 2.4 6 5.6 0 3.8-2.7 6.4-6 6.4s-6-2.6-6-6.4C18 13.4 20.6 11 24 11Z" fill="#f48fb1"/>
+            <path d="M24 15.5c1.8 0 3.2 1.3 3.2 3 0 2-1.4 3.4-3.2 3.4s-3.2-1.4-3.2-3.4c0-1.7 1.4-3 3.2-3Z" fill="#c2185b"/>
+          </svg>
+          <span class="g-name">Rosa</span>
+          <span class="g-cost"><i></i>1 moneda</span>
+          <span class="g-effect">Nace tu luciérnaga con tu nombre</span>
+        </button>
+
+        <button class="gift cono" id="giftCono" type="button">
+          <svg viewBox="0 0 48 48" aria-hidden="true">
+            <path d="M15 21h18l-7.2 22a2 2 0 0 1-3.6 0L15 21Z" fill="#e0a458"/>
+            <path d="M17.5 27l11 5M30.5 27l-11 5M19.5 34l8 3.6M28.5 34l-8 3.6" stroke="#b97e3a" stroke-width="1.7" stroke-linecap="round"/>
+            <circle cx="24" cy="14" r="10.5" fill="#ffb7d1"/>
+            <path d="M13.5 16c2.5 3 5 1.6 7 3.4 1.8 1.6 3.6.4 5.2-.8 1.9-1.4 4.4-.6 6.3 1.2 1.2-3.4.4-7-1.8-9.4-3.8-4.2-11-3.6-14.6.8-1.8 2.2-2.5 3.2-2.1 4.8Z" fill="#ffd1e0"/>
+            <circle cx="24" cy="5.5" r="3.2" fill="#e0456e"/>
+            <path d="M24 4.5c.8-1.8 2.2-2.6 3.8-2.8" stroke="#4caf7d" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+            <circle cx="20" cy="13" r="1.7" fill="#5b1030"/><circle cx="28" cy="13" r="1.7" fill="#5b1030"/>
+            <path d="M21.8 17c.7.8 1.4 1.2 2.2 1.2s1.5-.4 2.2-1.2" stroke="#5b1030" stroke-width="1.7" fill="none" stroke-linecap="round"/>
+            <circle cx="16.6" cy="16.4" r="1.9" fill="#ff8fab" opacity=".85"/><circle cx="31.4" cy="16.4" r="1.9" fill="#ff8fab" opacity=".85"/>
+          </svg>
+          <span class="g-name">Cono de helado</span>
+          <span class="g-cost"><i></i>1 moneda</span>
+          <span class="g-effect">Tu ranita bebé · 2 mordidas y luego se duerme</span>
+        </button>
+
+        <button class="gift heartme" id="giftHeartMe" type="button">
+          <svg viewBox="0 0 48 48" aria-hidden="true">
+            <path d="M24 42S7 30.5 7 17.8C7 11 12 7 17.6 7c3 0 5.2 1.5 6.4 3.4C25.2 8.5 27.4 7 30.4 7 36 7 41 11 41 17.8 41 30.5 24 42 24 42Z" fill="#ffffff" stroke="#ffb3c6" stroke-width="2"/>
+            <path d="M15 14.5c-2.4 1.2-4 3.4-4.2 6" stroke="#ffd6e2" stroke-width="3" fill="none" stroke-linecap="round"/>
+            <circle cx="18" cy="24" r="2.1" fill="#5b1030"/><circle cx="30" cy="24" r="2.1" fill="#5b1030"/>
+            <path d="M20.5 29.5c1 1.2 2.2 1.8 3.5 1.8s2.5-.6 3.5-1.8" stroke="#5b1030" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+            <circle cx="13.5" cy="27.5" r="2.3" fill="#ffb3c6" opacity=".8"/><circle cx="34.5" cy="27.5" r="2.3" fill="#ffb3c6" opacity=".8"/>
+          </svg>
+          <span class="g-name">Heart Me</span>
+          <span class="g-cost"><i></i>5 monedas</span>
+          <span class="g-effect">Tu rana cazadora · 5 mordidas y luego se duerme</span>
+        </button>
+
+        <button class="gift dona" id="giftDona" type="button">
+          <svg viewBox="0 0 48 48" aria-hidden="true">
+            <path d="M16 10l2.8-4.8L22.5 9l1.5-5.5L25.5 9l3.7-3.8L32 10l-1.3 4H17.3L16 10Z" fill="#ffe082" stroke="#b97e10" stroke-width="1.4" stroke-linejoin="round"/>
+            <circle cx="24" cy="30" r="15" fill="#e8a65c"/>
+            <path d="M24 15c8.3 0 15 6.7 15 15 0 1.6-.3 3.2-.8 4.6-2.2-.4-3-2-4.7-2-2 0-2.6 2.2-4.8 2.2s-2.7-2.4-4.7-2.4-2.6 2.4-4.7 2.4-2.7-2.2-4.8-2.2c-1.7 0-2.5 1.6-4.7 2-.5-1.4-.8-3-.8-4.6 0-8.3 6.7-15 15-15Z" fill="#f48fb1"/>
+            <circle cx="24" cy="30" r="5.2" fill="#8a4b12"/>
+            <circle cx="24" cy="30" r="5.2" fill="none" stroke="#c97b3d" stroke-width="1.6"/>
+            <g stroke-linecap="round" stroke-width="2.2">
+              <path d="M15 22l3 1.5" stroke="#fff"/><path d="M31 20l2.6 2" stroke="#ffe082"/>
+              <path d="M35 28l-3 .8" stroke="#7fe0a8"/><path d="M13.5 30l3-.6" stroke="#b39ddb"/>
+              <path d="M20 18.5l1.8 2.4" stroke="#7fd4f7"/><path d="M28 36l2.4-1.8" stroke="#fff"/>
+            </g>
+          </svg>
+          <span class="g-name">Dona</span>
+          <span class="g-cost"><i></i>30 monedas</span>
+          <span class="g-effect">Rana épica dorada con corona · 15 mordidas rápidas</span>
+        </button>
+
+        <button class="gift lluvia" id="giftLluvia" type="button">
+          <svg viewBox="0 0 48 48" aria-hidden="true">
+            <path d="M8 8l14 12M5 15l11 8M13 4l10 10" stroke="#ffe082" stroke-width="2.2" stroke-linecap="round" opacity=".85"/>
+            <path d="M31 44s-13-8.8-13-18.6c0-5.2 3.9-8.4 8.2-8.4 2.3 0 4 1.1 4.8 2.6.8-1.5 2.5-2.6 4.8-2.6 4.3 0 8.2 3.2 8.2 8.4C44 35.2 31 44 31 44Z" fill="#ff8fab" transform="translate(-7 -3) scale(.92)"/>
+            <path d="M40 5l1.2 3.1L44.3 9.3l-3.1 1.2L40 13.6l-1.2-3.1-3.1-1.2 3.1-1.2L40 5Z" fill="#fff9c4"/>
+            <path d="M9 34l.9 2.3 2.3.9-2.3.9L9 40.4l-.9-2.3-2.3-.9 2.3-.9L9 34Z" fill="#e1bee7"/>
+            <circle cx="42" cy="30" r="1.8" fill="#ffe082"/><circle cx="6" cy="26" r="1.5" fill="#fff"/>
+          </svg>
+          <span class="g-name">Lluvia de estrellas</span>
+          <span class="g-cost"><i></i>100 monedas</span>
+          <span class="g-effect">Corazones con las manos · estrella fugaz y lluvia dorada</span>
+        </button>
+      </div>
+
+      <button class="tap-btn" id="tapHeartsBtn" type="button" aria-label="Tocar corazones, como los me gusta gratuitos del público">
+        <span>❤ Tocar</span>
+        <small>Los me gusta gratis del público · mantén para sumar rápido</small>
+      </button>
+
+      <button class="auto-btn" id="autoBtn" type="button" aria-pressed="false">
+        <span class="dot"></span><span id="autoLabel">Simular en vivo: donaciones automáticas</span>
+      </button>
+      <p class="auto-note">Al activarlo, donadores simulados regalan solos cada pocos segundos, como en un en vivo de verdad.</p>
+    </section>
+
+    <section class="card">
+      <h2>El juego del estanque</h2>
+      <ul class="how">
+        <li><span class="tag rosa">ROSA · 1</span><b>Tu luciérnaga nace</b> y vuela por el estanque con tu nombre durante unos 3 minutos; luego sube como estrellita. Caben hasta 60 a la vez.</li>
+        <li><span class="tag cono">CONO · 1</span><b>Tu ranita bebé, pequeña y tierna con su lacito:</b> la forma más barata de cazar. Tiene solo 2 mordidas; al llenarse se duerme y se marcha. Como cuesta lo mismo que la rosa, cazar poquito o crear una luciérnaga: tú eliges.</li>
+        <li><span class="tag heartme">HEART ME · 5</span><b>Tu rana cazadora se queda en el estanque:</b> tiene 5 mordidas y las va usando una a una. Al llenarse se duerme con un «Zzz» y se marcha, dejando su sitio a otra rana.</li>
+        <li><span class="tag dona">DONA · 30</span><b>La rana épica, reina del estanque:</b> dorada con corona, más grande, caza más rápido y tiene 15 mordidas.</li>
+        <li><span class="tag lluvia">LLUVIA DE ESTRELLAS · 100</span><b>Corazones con las manos y el cielo se abre:</b> estrella fugaz, lluvia de 12 luciérnagas doradas con tu nombre y dedicatoria grande en pantalla.</li>
+        <li><span class="tag corazones">CORAZONES ❤ · GRATIS</span><b>Los toques de la pantalla también cuentan:</b> cada 50 corazones nace una luciérnaga ambiental gratis y el estanque brilla un instante; cada 500, la luna celebra con lluvia de estrellitas. La barrita rosa muestra cuánto falta para la próxima.</li>
+        <li><span class="tag turno">TURNO</span>En el estanque caben <b>5 ranas a la vez</b> (la ranita bebé también cuenta). Si está lleno, tu rana espera en la cola visible y entra en cuanto una se marche.</li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <p class="note"><b>Esto es un prototipo.</b> Aquí los regalos se simulan con botones; en el en vivo real, estos mismos efectos se conectan a los regalos reales de TikTok para que cada donación haga aparecer su luciérnaga o su rana en pantalla, sin que tengas que tocar nada. Las listas de donadores viven bajo el estanque y se actualizan solas, los corazones gratuitos del público llenan el estanque poco a poco, y la música de ambiente se enciende con el botón de la nota musical, arriba a la derecha.</p>
+    </section>
+
+    <button class="reset-btn" id="resetBtn" type="button">Reiniciar el estanque</button>
+  </div>
+</main>
+<p class="sr-only" id="srStatus" aria-live="polite"></p>
+
+<script>
+(function () {
+  "use strict";
+
+  var canvas = document.getElementById("pond");
+  var ctx = canvas.getContext("2d");
+  var W = 400, H = 640, DPR = 1;
+
+  var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  /* Modo en vivo real: ?vivo=1 → pantalla de transmisión conectada a TikTok.
+     Sin ese parámetro, la página es el prototipo con donaciones simuladas. */
+  var vivoMode = false;
+  try {
+    vivoMode = new URLSearchParams(window.location.search).get("vivo") === "1";
+  } catch (e) { vivoMode = false; }
+  /* En modo vivo el sonido espera al primer toque (regla de autoplay). */
+  var soundActivated = !vivoMode;
+  if (vivoMode) document.body.classList.add("vivo");
+
+  /* ---------------- Estado ---------------- */
+  var fireflies = [];      // con nombre (de donadores)
+  var ambient = [];        // luciérnagas ambientales sin nombre
+  var donorFrogs = [];     // ranas de donadores (máximo 5 en el estanque)
+  var frogQueue = [];      // ranas en espera: { name, epic }
+  var particles = [];
+  var heartParticles = [];
+  var heartsTotal = 0;
+  var pondGlow = 0;        /* brillo breve al llegar a 50 corazones */
+  var moonBoost = 0;       /* celebración de la luna cada 500 corazones */
+  var ripples = [];
+  var shootingStars = [];
+  var stats = {};          // nombre -> { eaten, coins, gifts }
+  var totalEaten = 0, totalCoins = 0;
+  var MAX_FIREFLIES = 60;
+  var MAX_FROGS = 5;
+  var FROG_KINDS = {
+    baby:   { bites: 2,  rank: 1 },   /* cono de helado · 1 moneda */
+    normal: { bites: 5,  rank: 2 },   /* Heart Me · 5 monedas */
+    epic:   { bites: 15, rank: 3 }    /* dona · 30 monedas */
+  };
+  var FIREFLY_LIFE = 180;  // segundos que vive cada luciérnaga (~3 minutos)
+
+  var RANDOM_NAMES = ["Luna_07","Milo","Sofi.R","Nico","Valen","Kira","Tomy","Aitana","Leo_P","Mía",
+    "Renzo","Cami","Iker","Noa","Bruno","Alma","Gael","Rocío","Santi","Lía","Dario","Emma","Thiago","Zoe"];
+  var FROG_COLORS = [
+    { body:"#5ec98a", belly:"#e6f7df", cheek:"#ffb3c1" },
+    { body:"#4fb8a5", belly:"#e0f5ee", cheek:"#ffc4a3" },
+    { body:"#8fd14f", belly:"#f2f9dc", cheek:"#ffb3c1" },
+    { body:"#5aa9e6", belly:"#e2f0fd", cheek:"#ffc4d6" },
+    { body:"#b388e6", belly:"#f1e8fd", cheek:"#ffd1a9" },
+    { body:"#e6a15c", belly:"#fdf0dd", cheek:"#ffb3a3" }
+  ];
+
+  /* Nenúfares: posición relativa y radio relativo */
+  var PADS = [
+    { x: .30, y: .665, r: .125, flower: false },
+    { x: .72, y: .65,  r: .135, flower: true  },
+    { x: .16, y: .815, r: .155, flower: true  },
+    { x: .855, y: .80, r: .145, flower: false },
+    { x: .50, y: .885, r: .215, flower: false }
+  ];
+  /* Sitios donde pueden sentarse las ranas donadoras */
+  var FROG_SLOTS = [
+    { x: .30, y: .665 }, { x: .72, y: .65 }, { x: .16, y: .815 },
+    { x: .855, y: .80 }, { x: .345, y: .885 }, { x: .655, y: .885 }
+  ];
+
+  var stars = [];
+  for (var i = 0; i < 90; i++) {
+    stars.push({ x: Math.random(), y: Math.random() * .42, r: .6 + Math.random() * 1.5, p: Math.random() * 6.28 });
+  }
+
+  function rand(a, b) { return a + Math.random() * (b - a); }
+  function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+
+  /* ---------------- Tamaño ---------------- */
+  function resize() {
+    var rect = canvas.getBoundingClientRect();
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = Math.max(280, rect.width); H = Math.max(420, rect.height);
+    canvas.width = Math.round(W * DPR);
+    canvas.height = Math.round(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+  if (window.ResizeObserver) new ResizeObserver(resize).observe(canvas);
+  window.addEventListener("resize", resize);
+  resize();
+
+  /* ---------------- Sonido (WebAudio, sin archivos) ---------------- */
+  var audioCtx = null, soundOn = true;
+  function ensureAudio() {
+    if (!audioCtx) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      audioCtx = new AC();
+    }
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    return audioCtx;
+  }
+  function bell(baseFreq, delay, vol) {
+    if (!soundOn || !soundActivated) return;
+    var ac = ensureAudio(); if (!ac) return;
+    var t = ac.currentTime + (delay || 0);
+    [1, 2.76, 5.4].forEach(function (mult, idx) {
+      var o = ac.createOscillator(), g = ac.createGain();
+      o.type = "sine"; o.frequency.value = baseFreq * mult;
+      var v = (vol || .12) / (idx * 2.2 + 1);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(v, t + .012);
+      g.gain.exponentialRampToValueAtTime(.0001, t + 1.1 - idx * .25);
+      o.connect(g).connect(ac.destination);
+      o.start(t); o.stop(t + 1.2);
+    });
+  }
+  var PENTA = [880, 1046.5, 1174.7, 1318.5, 1568, 1760];
+  function soundFirefly() { bell(pick(PENTA), 0, .10); }
+  function soundLluvia() {
+    [659.3, 880, 1046.5, 1318.5, 1760, 2093].forEach(function (f, i) { bell(f, i * .11, .11); });
+  }
+  function soundEpic() {
+    [523.3, 659.3, 784, 1046.5].forEach(function (f, i) { bell(f, i * .1, .12); });
+  }
+  function soundCroak() {
+    if (!soundOn || !soundActivated) return;
+    var ac = ensureAudio(); if (!ac) return;
+    [0, .16].forEach(function (delay, idx) {
+      var t = ac.currentTime + delay;
+      var o = ac.createOscillator(), g = ac.createGain(), f = ac.createBiquadFilter();
+      o.type = "sawtooth";
+      o.frequency.setValueAtTime(idx ? 150 : 185, t);
+      o.frequency.exponentialRampToValueAtTime(85, t + .13);
+      f.type = "lowpass"; f.frequency.value = 520; f.Q.value = 6;
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(.14, t + .02);
+      g.gain.exponentialRampToValueAtTime(.0001, t + .15);
+      o.connect(f).connect(g).connect(ac.destination);
+      o.start(t); o.stop(t + .17);
+    });
+  }
+
+  /* ---------------- Música de ambiente (loop WebAudio) ----------------
+     Piano/arpa suave pentatónico + colchón cálido, volumen de fondo.
+     Arranca apagada; se enciende con el botón de nota musical. */
+  var musicOn = false, musicGain = null, musicTimer = null;
+  var musicNextNote = 0, musicNextChord = 0, musicChordIdx = 0, musicNoteIdx = 3;
+  var MUSIC_CHORDS = [
+    [110.00, 164.81, 261.63, 246.94],   /* Am9 */
+    [87.31, 130.81, 220.00, 329.63],    /* Fmaj9 */
+    [130.81, 196.00, 293.66, 392.00],   /* Cmaj9 */
+    [98.00, 146.83, 246.94, 440.00]     /* Gadd9 */
+  ];
+  var MUSIC_SCALE = [440.00, 523.25, 587.33, 659.25, 783.99, 880.00, 1046.50];
+
+  function musicPluck(ac, freq, when) {
+    var out = ac.createGain();
+    var filter = ac.createBiquadFilter();
+    filter.type = "lowpass"; filter.frequency.value = 1900;
+    out.gain.setValueAtTime(0, when);
+    out.gain.linearRampToValueAtTime(.05, when + .015);
+    out.gain.exponentialRampToValueAtTime(.0001, when + 3.2);
+    filter.connect(out); out.connect(musicGain);
+    [[freq, "sine", 1], [freq * 2, "triangle", .32], [freq * 3, "sine", .1]].forEach(function (part) {
+      var o = ac.createOscillator(), g = ac.createGain();
+      o.type = part[1]; o.frequency.value = part[0];
+      g.gain.value = part[2];
+      o.connect(g); g.connect(filter);
+      o.start(when); o.stop(when + 3.4);
+    });
+  }
+  function musicPad(ac, chord, when) {
+    var filter = ac.createBiquadFilter();
+    filter.type = "lowpass"; filter.frequency.value = 850;
+    filter.connect(musicGain);
+    chord.forEach(function (freq) {
+      [-4, 4].forEach(function (cents) {
+        var o = ac.createOscillator(), g = ac.createGain();
+        o.type = "triangle"; o.frequency.value = freq; o.detune.value = cents;
+        g.gain.setValueAtTime(0, when);
+        g.gain.linearRampToValueAtTime(.011, when + 2.6);
+        g.gain.setValueAtTime(.011, when + 5.4);
+        g.gain.linearRampToValueAtTime(0, when + 9.2);
+        o.connect(g); g.connect(filter);
+        o.start(when); o.stop(when + 9.4);
+      });
+    });
+  }
+  function musicSchedule() {
+    var ac = audioCtx;
+    if (!ac || !musicOn) return;
+    while (musicNextChord < ac.currentTime + 1.2) {
+      musicPad(ac, MUSIC_CHORDS[musicChordIdx % MUSIC_CHORDS.length], Math.max(musicNextChord, ac.currentTime + .05));
+      musicChordIdx++;
+      musicNextChord += 8;
+    }
+    while (musicNextNote < ac.currentTime + 1.2) {
+      var step = pick([-2, -1, -1, 1, 1, 2]);
+      musicNoteIdx = clamp(musicNoteIdx + step, 0, MUSIC_SCALE.length - 1);
+      if (Math.random() < .82) {
+        musicPluck(ac, MUSIC_SCALE[musicNoteIdx], Math.max(musicNextNote, ac.currentTime + .05));
+      }
+      musicNextNote += rand(1.7, 3.1);
+    }
+  }
+  function startMusic() {
+    var ac = ensureAudio(); if (!ac) return false;
+    if (!musicGain) {
+      musicGain = ac.createGain();
+      musicGain.gain.value = 0;
+      /* eco suave tipo arpa en una habitación tranquila */
+      var delay = ac.createDelay(1); delay.delayTime.value = .38;
+      var feedback = ac.createGain(); feedback.gain.value = .24;
+      var wet = ac.createGain(); wet.gain.value = .16;
+      musicGain.connect(ac.destination);
+      musicGain.connect(delay); delay.connect(feedback); feedback.connect(delay);
+      delay.connect(wet); wet.connect(ac.destination);
+    }
+    musicOn = true;
+    var now = ac.currentTime;
+    musicGain.gain.cancelScheduledValues(now);
+    musicGain.gain.setValueAtTime(musicGain.gain.value, now);
+    musicGain.gain.linearRampToValueAtTime(.9, now + 1.6);
+    musicNextNote = now + .4;
+    musicNextChord = now + .1;
+    musicSchedule();
+    clearInterval(musicTimer);
+    musicTimer = setInterval(musicSchedule, 600);
+    return true;
+  }
+  function stopMusic() {
+    musicOn = false;
+    clearInterval(musicTimer);
+    if (audioCtx && musicGain) {
+      var now = audioCtx.currentTime;
+      musicGain.gain.cancelScheduledValues(now);
+      musicGain.gain.setValueAtTime(musicGain.gain.value, now);
+      musicGain.gain.linearRampToValueAtTime(0, now + 1.1);
+    }
+  }
+
+  /* ---------------- Donadores y marcadores ---------------- */
+  function ensureDonor(name) {
+    if (!stats[name]) stats[name] = { eaten: 0, coins: 0, gifts: 0 };
+    return stats[name];
+  }
+  function aliveCount() {
+    return fireflies.filter(function (f) { return !f.leaving; }).length;
+  }
+  function aliveByDonor() {
+    var map = {};
+    fireflies.forEach(function (f) { if (!f.leaving) map[f.name] = (map[f.name] || 0) + 1; });
+    return map;
+  }
+  function refreshQueue() {
+    var el = document.getElementById("frogQueue");
+    if (!frogQueue.length) { el.className = "frog-queue"; el.textContent = ""; return; }
+    el.className = "frog-queue show";
+    el.textContent = "En espera: " + frogQueue.map(function (q) {
+      return (q.kind === "epic" ? "👑 " : q.kind === "baby" ? "🍦 " : "🐸 ") + q.name;
+    }).join("  ·  ");
+  }
+  function renderBoard(elId, emptyId, rows, suffix) {
+    var el = document.getElementById(elId);
+    var empty = document.getElementById(emptyId);
+    el.innerHTML = "";
+    rows.slice(0, 5).forEach(function (row, idx) {
+      var li = document.createElement("li");
+      if (idx === 0) li.className = "leader";
+      var rank = document.createElement("span"); rank.className = "rank";
+      rank.textContent = idx === 0 ? "👑" : idx + 1;
+      var who = document.createElement("span"); who.className = "who"; who.textContent = row.name;
+      var count = document.createElement("span"); count.className = "count";
+      count.textContent = row.value + suffix;
+      li.appendChild(rank); li.appendChild(who); li.appendChild(count);
+      el.appendChild(li);
+    });
+    empty.style.display = rows.length ? "none" : "block";
+  }
+  function refreshStats() {
+    document.getElementById("statAlive").textContent = aliveCount();
+    document.getElementById("statFrogs").textContent = donorFrogs.length + "/" + MAX_FROGS;
+    document.getElementById("statEaten").textContent = totalEaten;
+    document.getElementById("statCoins").textContent = totalCoins;
+    refreshQueue();
+
+    var alive = aliveByDonor();
+    var aliveRows = Object.keys(alive).map(function (n) { return { name: n, value: alive[n] }; })
+      .sort(function (a, b) { return b.value - a.value || a.name.localeCompare(b.name); });
+    renderBoard("boardAlive", "boardAliveEmpty", aliveRows, "");
+
+    var eatenRows = Object.keys(stats)
+      .filter(function (n) { return stats[n].eaten > 0; })
+      .map(function (n) { return { name: n, value: stats[n].eaten }; })
+      .sort(function (a, b) { return b.value - a.value || a.name.localeCompare(b.name); });
+    renderBoard("boardEaten", "boardEatenEmpty", eatenRows, "");
+
+    var coinRows = Object.keys(stats)
+      .filter(function (n) { return stats[n].coins > 0; })
+      .map(function (n) { return { name: n, value: stats[n].coins }; })
+      .sort(function (a, b) { return b.value - a.value || a.name.localeCompare(b.name); });
+    renderBoard("boardCoins", "boardCoinsEmpty", coinRows, "");
+  }
+
+  var feedEl = document.getElementById("feed");
+  function pushFeed(html, srText) {
+    var item = document.createElement("div");
+    item.className = "feed-item";
+    item.innerHTML = html;
+    feedEl.appendChild(item);
+    while (feedEl.children.length > 3) feedEl.removeChild(feedEl.firstChild);
+    setTimeout(function () { item.classList.add("out"); }, 4200);
+    setTimeout(function () { if (item.parentNode) item.parentNode.removeChild(item); }, 4900);
+    if (srText) document.getElementById("srStatus").textContent = srText;
+  }
+  function esc(s) {
+    return s.replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  /* ---------------- Luciérnagas ---------------- */
+  function startRising(f) {
+    if (f.leaving || f.caught) return;
+    f.leaving = true;
+    f.riseT = 0;
+    burst(f.x, f.y, f.golden ? "#ffd97a" : "#fff3a6", 6);
+    refreshStats();
+  }
+  function spawnFirefly(name, opts) {
+    opts = opts || {};
+    if (aliveCount() >= MAX_FIREFLIES) {
+      /* La más vieja sube como estrellita para hacer espacio */
+      var oldest = null;
+      fireflies.forEach(function (f) {
+        if (!f.leaving && !f.caught && (!oldest || f.age > oldest.age)) oldest = f;
+      });
+      if (oldest) startRising(oldest);
+    }
+    var f = {
+      name: name,
+      x: opts.x != null ? opts.x : rand(W * .15, W * .85),
+      y: opts.y != null ? opts.y : rand(H * .30, H * .58),
+      vx: rand(-14, 14), vy: rand(-8, 8),
+      tx: rand(W * .1, W * .9), ty: rand(H * .22, H * .66),
+      retarget: rand(2, 5),
+      phase: rand(0, 6.28),
+      golden: !!opts.golden,
+      falling: !!opts.falling,
+      fallTargetY: opts.fallTargetY || rand(H * .26, H * .6),
+      age: 0,
+      caught: false,
+      leaving: false,
+      riseT: 0
+    };
+    fireflies.push(f);
+    burst(f.x, f.y, f.golden ? "#ffd97a" : "#fff3a6", f.golden ? 10 : 7);
+    return f;
+  }
+  function spawnAmbient(free) {
+    if (ambient.length >= 40) {
+      if (!free) return null;
+      /* hace espacio: la ambiental más vieja sin cazar se retira en silencio */
+      for (var i = 0; i < ambient.length; i++) {
+        if (!ambient[i].caught && !ambient[i].leaving) { ambient.splice(i, 1); break; }
+      }
+    }
+    var f = {
+      x: rand(W * .06, W * .94), y: rand(H * .2, H * .72),
+      vx: rand(-10, 10), vy: rand(-6, 6),
+      tx: rand(W * .06, W * .94), ty: rand(H * .2, H * .72),
+      retarget: rand(2, 6), phase: rand(0, 6.28), age: free ? 0 : rand(0, 4),
+      caught: false, leaving: false, riseT: 0,
+      lifeLeft: free ? FIREFLY_LIFE : null   /* la gratuita vive unos 3 minutos */
+    };
+    ambient.push(f);
+    if (free) burst(f.x, f.y, "#ffb7d1", 10);
+    return f;
+  }
+  for (var a = 0; a < 20; a++) spawnAmbient();
+
+  function burst(x, y, color, n) {
+    for (var i = 0; i < n; i++) {
+      var ang = rand(0, 6.28), sp = rand(14, 62);
+      particles.push({
+        x: x, y: y, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp - 14,
+        life: 0, max: rand(.5, 1.05), r: rand(1.2, 2.8), color: color
+      });
+    }
+  }
+  function ripple(x, y, maxR) {
+    ripples.push({ x: x, y: y, r: 4, max: maxR || rand(26, 46), life: 0 });
+  }
+
+  /* ---------------- Ranas donadoras ---------------- */
+  function createFrog(name, kind) {
+    kind = FROG_KINDS[kind] ? kind : "normal";
+    var epic = kind === "epic", baby = kind === "baby";
+    var usedSlots = donorFrogs.map(function (fr) { return fr.slot; });
+    var slot = 0;
+    for (var i = 0; i < FROG_SLOTS.length; i++) if (usedSlots.indexOf(i) < 0) { slot = i; break; }
+    var s = FROG_SLOTS[slot];
+    var frog = {
+      name: name, slot: slot, kind: kind, epic: epic, baby: baby,
+      x: s.x, y: s.y,                 /* relativo */
+      color: epic
+        ? { body: "#e0aa2e", belly: "#fff3cf", cheek: "#ffb3a3" }
+        : baby
+          ? { body: "#7fd8a4", belly: "#fff6e8", cheek: "#ff9eb5" }
+          : FROG_COLORS[Math.abs(hashCode(name)) % FROG_COLORS.length],
+      state: "arrive", t: 0,
+      bitesLeft: FROG_KINDS[kind].bites,
+      idleDelay: epic ? rand(.5, .9) : baby ? rand(1.6, 2.6) : rand(1.4, 2.4),
+      alpha: 1, done: false, leaveDir: 1, leaveFromX: s.x,
+      target: null, targetIsAmbient: false,
+      jumpY: 0, mouth: 0, blink: rand(1, 3),
+      hopPhase: rand(0, 6.28)
+    };
+    donorFrogs.push(frog);
+    ripple(s.x * W, s.y * H + 8, epic ? 68 : baby ? 38 : 52);
+    if (epic) burst(s.x * W, s.y * H - 34, "#ffd97a", 16);
+    if (baby) burst(s.x * W, s.y * H - 20, "#ffb7d1", 9);
+    refreshStats();
+    return frog;
+  }
+  function frogDurations(frog) {
+    if (frog.epic) return { crouch: .14, jump: .42, gulp: .3 };
+    if (frog.baby) return { crouch: .26, jump: .72, gulp: .55 };
+    return { crouch: .22, jump: .62, gulp: .45 };
+  }
+  function frogIdleDelay(frog) {
+    if (frog.epic) return rand(.45, .85);
+    if (frog.baby) return rand(1.7, 2.7);
+    return rand(1.3, 2.3);
+  }
+  function requestFrog(name, kind) {
+    kind = FROG_KINDS[kind] ? kind : "normal";
+    var epic = kind === "epic", baby = kind === "baby";
+    /* Si ese donador ya tiene rana en el estanque, suma mordidas (y la vuelve épica si toca) */
+    var existing = null;
+    donorFrogs.forEach(function (fr) {
+      if (fr.name === name && fr.state !== "sleep" && fr.state !== "leave") existing = fr;
+    });
+    if (existing) {
+      existing.bitesLeft += FROG_KINDS[kind].bites;
+      if (FROG_KINDS[kind].rank > FROG_KINDS[existing.kind].rank) {
+        /* crece: bebé -> cazadora -> épica */
+        existing.kind = kind; existing.epic = epic; existing.baby = baby;
+        existing.color = epic
+          ? { body: "#e0aa2e", belly: "#fff3cf", cheek: "#ffb3a3" }
+          : FROG_COLORS[Math.abs(hashCode(name)) % FROG_COLORS.length];
+        burst(existing.x * W, existing.y * H - 30, epic ? "#ffd97a" : "#c9f7d4", 14);
+      }
+      pushFeed("La rana de <b>" + esc(name) + "</b> recibió más mordidas · le quedan " + existing.bitesLeft,
+               "La rana de " + name + " recibió más mordidas. Le quedan " + existing.bitesLeft + ".");
+      refreshStats();
+      return existing;
+    }
+    if (donorFrogs.length < MAX_FROGS && !frogQueue.length) {
+      var frog = createFrog(name, kind);
+      pushFeed(epic
+        ? "¡<b>" + esc(name) + "</b> mandó una dona · su RANA ÉPICA dorada cazará 15 luciérnagas!"
+        : baby
+          ? "<b>" + esc(name) + "</b> mandó un cono · su ranita bebé cazará 2 luciérnagas"
+          : "<b>" + esc(name) + "</b> mandó un Heart Me · su rana cazará 5 luciérnagas",
+        epic ? name + " mandó una dona. Su rana épica dorada cazará 15 luciérnagas."
+          : baby ? name + " mandó un cono de helado. Su ranita bebé cazará 2 luciérnagas."
+             : name + " mandó un Heart Me. Su rana cazará 5 luciérnagas.");
+      return frog;
+    }
+    frogQueue.push({ name: name, kind: kind });
+    pushFeed("El estanque está lleno · la rana de <b>" + esc(name) + "</b> espera su turno",
+             "El estanque tiene 5 ranas. La rana de " + name + " espera en la cola.");
+    refreshStats();
+    return null;
+  }
+  function promoteQueue() {
+    while (frogQueue.length && donorFrogs.length < MAX_FROGS) {
+      var next = frogQueue.shift();
+      createFrog(next.name, next.kind);
+      pushFeed("¡Turno de la rana de <b>" + esc(next.name) + "</b>!" +
+               (next.kind === "epic" ? " Entra la épica dorada · 15 mordidas"
+                : next.kind === "baby" ? " Entra la ranita bebé · 2 mordidas"
+                : " Entra a cazar · 5 mordidas"),
+               "La rana de " + next.name + " salió de la espera y entró al estanque.");
+    }
+    refreshStats();
+  }
+  function hashCode(s) {
+    var h = 0;
+    for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
+    return h;
+  }
+  function frogPx(frog) { return { x: frog.x * W, y: frog.y * H }; }
+
+  function startHunt(frog) {
+    /* Prefiere luciérnagas de otros; si no hay, cualquiera; si no, una ambiental */
+    var candidates = fireflies.filter(function (f) { return !f.caught && !f.leaving && f.name !== frog.name; });
+    if (!candidates.length) candidates = fireflies.filter(function (f) { return !f.caught && !f.leaving; });
+    var p = frogPx(frog);
+    var best = null, bestD = 1e9;
+    candidates.forEach(function (f) {
+      var d = Math.hypot(f.x - p.x, f.y - p.y);
+      if (d < bestD) { bestD = d; best = f; }
+    });
+    frog.targetIsAmbient = false;
+    if (!best) {
+      var amb = ambient.filter(function (f) { return !f.caught; });
+      if (amb.length) { best = pick(amb); frog.targetIsAmbient = true; }
+    }
+    if (!best) { frog.state = "idle"; frog.t = 0; return; }
+    best.caught = true;
+    frog.target = best;
+    frog.state = "crouch"; frog.t = 0;
+  }
+
+  function finishCatch(frog) {
+    var target = frog.target;
+    if (!target) return;
+    burst(target.x, target.y, "#c9f7d4", 9);
+    if (frog.targetIsAmbient) {
+      var ai = ambient.indexOf(target);
+      if (ai >= 0) ambient.splice(ai, 1);
+      setTimeout(spawnAmbient, 2600);
+    } else {
+      var fi = fireflies.indexOf(target);
+      if (fi >= 0) fireflies.splice(fi, 1);
+    }
+    frog.target = null;
+    frog.bitesLeft = Math.max(0, frog.bitesLeft - 1);
+    totalEaten++;
+    ensureDonor(frog.name).eaten++;
+    soundCroak();
+    if (frog.bitesLeft > 0) {
+      pushFeed("La rana de <b>" + esc(frog.name) + "</b> cazó una luciérnaga · le quedan " + frog.bitesLeft + " mordidas",
+               "La rana de " + frog.name + " cazó una luciérnaga. Le quedan " + frog.bitesLeft + " mordidas.");
+    }
+    refreshStats();
+  }
+  function startSleep(frog) {
+    frog.state = "sleep"; frog.t = 0; frog.mouth = 0; frog.jumpY = 0;
+    pushFeed(frog.epic
+      ? "La rana épica de <b>" + esc(frog.name) + "</b> se llenó · duerme un ratito y se marcha"
+      : frog.baby
+        ? "La ranita bebé de <b>" + esc(frog.name) + "</b> se llenó · duerme un ratito y se marcha"
+        : "La rana de <b>" + esc(frog.name) + "</b> se llenó · duerme un ratito y se marcha",
+      "La rana de " + frog.name + " se llenó, duerme un ratito y se marcha.");
+  }
+
+  function updateFrog(frog, dt) {
+    frog.t += dt;
+    frog.blink -= dt;
+    if (frog.blink < -0.14) frog.blink = rand(1.6, 4.2);
+    var dur = frogDurations(frog);
+
+    switch (frog.state) {
+      case "arrive":
+        frog.jumpY = -Math.sin(Math.min(frog.t / .45, 1) * Math.PI) * 34;
+        if (frog.t >= .45) {
+          frog.jumpY = 0; frog.state = "idle"; frog.t = 0;
+          frog.idleDelay = frog.epic ? rand(.35, .7) : frog.baby ? rand(1, 1.7) : rand(.7, 1.3);
+          ripple(frog.x * W, frog.y * H + 8, 40);
+        }
+        break;
+      case "idle":
+        frog.jumpY = 0; frog.mouth = Math.max(0, frog.mouth - dt * 4);
+        if (frog.bitesLeft > 0 && frog.t > frog.idleDelay) startHunt(frog);
+        else if (frog.bitesLeft <= 0) startSleep(frog);
+        break;
+      case "crouch":
+        frog.jumpY = Math.sin(Math.min(frog.t / dur.crouch, 1) * Math.PI) * 5;
+        if (frog.t >= dur.crouch) { frog.state = "jump"; frog.t = 0; }
+        break;
+      case "jump": {
+        var k = Math.min(frog.t / dur.jump, 1);
+        frog.jumpY = -Math.sin(k * Math.PI) * (frog.epic ? 66 : frog.baby ? 42 : 58);
+        frog.mouth = k > .25 && k < .85 ? 1 : frog.mouth;
+        if (frog.t >= dur.jump) {
+          frog.jumpY = 0; frog.state = "gulp"; frog.t = 0;
+          ripple(frog.x * W, frog.y * H + 8, 46);
+          finishCatch(frog);
+        }
+        break;
+      }
+      case "gulp":
+        frog.mouth = Math.max(0, 1 - frog.t / dur.gulp);
+        frog.jumpY = -Math.sin(Math.min(frog.t / dur.gulp, 1) * Math.PI) * 9;
+        if (frog.t >= dur.gulp) {
+          frog.jumpY = 0;
+          if (frog.bitesLeft <= 0) startSleep(frog);
+          else {
+            frog.state = "idle"; frog.t = 0;
+            frog.idleDelay = frogIdleDelay(frog);
+          }
+        }
+        break;
+      case "sleep":
+        frog.jumpY = 0; frog.mouth = 0;
+        if (frog.t >= 2.4) {
+          frog.state = "leave"; frog.t = 0;
+          frog.leaveDir = frog.x < .5 ? -1 : 1;
+          frog.leaveFromX = frog.x;
+          ripple(frog.x * W, frog.y * H + 8, 44);
+        }
+        break;
+      case "leave": {
+        var lk = Math.min(frog.t / .95, 1);
+        frog.x = frog.leaveFromX + frog.leaveDir * lk * lk * .42;
+        frog.jumpY = -Math.sin(lk * Math.PI) * 72;
+        frog.alpha = 1 - lk * .9;
+        if (frog.t >= .95) frog.done = true;
+        break;
+      }
+    }
+  }
+
+  /* ---------------- Corazones (me gusta gratuitos) ---------------- */
+  function updateHeartsHud() {
+    var since = heartsTotal % 50;
+    document.getElementById("heartsCount").textContent = heartsTotal.toLocaleString("es");
+    document.getElementById("heartsGoal").textContent = since + "/50 ❤";
+    document.getElementById("heartsFill").style.width = (since / 50 * 100) + "%";
+  }
+  function spawnHeartParticle(x) {
+    heartParticles.push({
+      x: x != null ? x : rand(W * .55, W * .95),
+      y: H * rand(.9, .99),
+      vy: rand(46, 84), sway: rand(0, 6.28),
+      size: rand(7, 14), life: 0, max: rand(1.8, 3),
+      color: pick(["#ff4d6d", "#ff8fab", "#ffb7d1", "#ff6b8f"])
+    });
+    if (heartParticles.length > 90) heartParticles.splice(0, heartParticles.length - 90);
+  }
+  var heartCelebrationTimer = null;
+  function celebrateMoon(milestone) {
+    moonBoost = 1;
+    pondGlow = 1;
+    shootingStars.push({ x: rand(W * .55, W * .95), y: rand(H * .05, H * .16), t: 0, dur: 1.25 });
+    setTimeout(function () {
+      shootingStars.push({ x: rand(W * .5, W * .9), y: rand(H * .04, H * .14), t: 0, dur: 1.15 });
+    }, 450);
+    for (var i = 0; i < 46; i++) {
+      particles.push({
+        x: rand(W * .05, W * .95), y: rand(-20, H * .3),
+        vx: rand(-12, 12), vy: rand(28, 74),
+        life: 0, max: rand(1.4, 2.6), r: rand(1.4, 3),
+        color: pick(["#ffe98a", "#ffb7d1", "#fff6bf", "#ffd97a"])
+      });
+    }
+    for (var h = 0; h < 14; h++) spawnHeartParticle();
+    var box = document.getElementById("heartCelebration");
+    document.getElementById("heartCelebrationText").textContent =
+      "¡" + milestone.toLocaleString("es") + " corazones!";
+    box.classList.add("show");
+    clearTimeout(heartCelebrationTimer);
+    heartCelebrationTimer = setTimeout(function () { box.classList.remove("show"); }, 4200);
+    soundLluvia();
+    pushFeed("¡<b>" + milestone.toLocaleString("es") + " corazones</b>! La luna celebra con el estanque · gracias",
+             milestone + " corazones. La luna brilla y caen estrellitas. Gracias.");
+  }
+  function addHearts(n, silent) {
+    if (n <= 0) return;
+    var before = heartsTotal;
+    heartsTotal += n;
+    var crossed50 = Math.floor(heartsTotal / 50) - Math.floor(before / 50);
+    for (var i = 0; i < crossed50; i++) {
+      spawnAmbient(true);
+      pondGlow = Math.max(pondGlow, .85);
+    }
+    if (crossed50 > 0 && !silent) {
+      bell(pick(PENTA), 0, .07);
+      var ico = document.getElementById("heartIco");
+      ico.classList.remove("pop"); void ico.offsetWidth; ico.classList.add("pop");
+      if (Math.floor(heartsTotal / 500) === Math.floor(before / 500)) {
+        pushFeed("¡50 corazones más! Nació una <b>luciérnaga gratis</b> en el estanque",
+                 "50 corazones más. Nació una luciérnaga ambiental gratuita.");
+      }
+    }
+    var crossed500 = Math.floor(heartsTotal / 500) - Math.floor(before / 500);
+    if (crossed500 > 0) celebrateMoon(Math.floor(heartsTotal / 500) * 500);
+    updateHeartsHud();
+  }
+
+  /* ---------------- Regalos ---------------- */
+  function currentName() {
+    var v = document.getElementById("donorName").value.trim().slice(0, 18);
+    return v || pick(RANDOM_NAMES);
+  }
+  function registerGift(name, coins) {
+    var d = ensureDonor(name);
+    d.coins += coins; d.gifts++;
+    totalCoins += coins;
+  }
+
+  /* coins: valor real a registrar (en vivo puede diferir del precio de la tabla).
+     combo: total de rosas del combo, para anunciarlo una sola vez. */
+  function giftRosa(name, coins, combo) {
+    registerGift(name, coins == null ? 1 : coins);
+    spawnFirefly(name);
+    soundFirefly();
+    if (combo && combo > 1) {
+      pushFeed("<b>" + esc(name) + "</b> mandó " + combo + " rosas · nacen sus luciérnagas",
+               name + " mandó " + combo + " rosas y nacen sus luciérnagas.");
+    } else if (!combo) {
+      pushFeed("<b>" + esc(name) + "</b> mandó una rosa · nació su luciérnaga",
+               name + " mandó una rosa y nació su luciérnaga.");
+    }
+    refreshStats();
+  }
+  function giftCono(name, coins) {
+    registerGift(name, coins == null ? 1 : coins);
+    bell(1318.5, 0, .08);
+    requestFrog(name, "baby");
+    refreshStats();
+  }
+  function giftHeartMe(name, coins) {
+    registerGift(name, coins == null ? 5 : coins);
+    requestFrog(name, "normal");
+    refreshStats();
+  }
+  function giftDona(name, coins) {
+    registerGift(name, coins == null ? 30 : coins);
+    soundEpic();
+    requestFrog(name, "epic");
+    refreshStats();
+  }
+  var dedicationTimer = null;
+  function giftLluvia(name, coins) {
+    registerGift(name, coins == null ? 100 : coins);
+    shootingStars.push({ x: rand(W * .55, W * .95), y: rand(H * .05, H * .16), t: 0, dur: 1.25 });
+    for (var i = 0; i < 12; i++) {
+      (function (i) {
+        setTimeout(function () {
+          spawnFirefly(name, {
+            x: rand(W * .08, W * .92), y: rand(-30, H * .12),
+            golden: true, falling: true, fallTargetY: rand(H * .24, H * .62)
+          });
+          refreshStats();
+        }, i * 130);
+      })(i);
+    }
+    soundLluvia();
+    var ded = document.getElementById("dedication");
+    document.getElementById("dedicationName").textContent = name;
+    ded.classList.add("show");
+    clearTimeout(dedicationTimer);
+    dedicationTimer = setTimeout(function () { ded.classList.remove("show"); }, 4200);
+    pushFeed("<b>" + esc(name) + "</b> mandó Corazones con las manos · ¡LLUVIA DE ESTRELLAS sobre el estanque!",
+             name + " mandó Corazones con las manos. Lluvia de estrellas con 12 luciérnagas doradas.");
+    refreshStats();
+  }
+
+  document.getElementById("giftRosa").addEventListener("click", function () { ensureAudio(); giftRosa(currentName()); });
+  document.getElementById("giftCono").addEventListener("click", function () { ensureAudio(); giftCono(currentName()); });
+  document.getElementById("giftHeartMe").addEventListener("click", function () { ensureAudio(); giftHeartMe(currentName()); });
+  document.getElementById("giftDona").addEventListener("click", function () { ensureAudio(); giftDona(currentName()); });
+  document.getElementById("giftLluvia").addEventListener("click", function () { ensureAudio(); giftLluvia(currentName()); });
+
+  /* Botón ❤ Tocar: un toque suma 1; mantener suma rápido */
+  (function () {
+    var btn = document.getElementById("tapHeartsBtn");
+    var holdDelay = null, holdTick = null, holding = false;
+    function tapOnce() {
+      ensureAudio();
+      addHearts(1);
+      spawnHeartParticle(rand(W * .62, W * .92));
+    }
+    function stopHold() {
+      holding = false;
+      clearTimeout(holdDelay); clearInterval(holdTick);
+      holdDelay = holdTick = null;
+    }
+    btn.addEventListener("pointerdown", function (e) {
+      e.preventDefault();
+      if (holding) return;
+      holding = true;
+      tapOnce();
+      holdDelay = setTimeout(function () {
+        holdTick = setInterval(function () {
+          addHearts(3);
+          spawnHeartParticle(rand(W * .5, W * .95));
+        }, 55);
+      }, 380);
+    });
+    ["pointerup", "pointerleave", "pointercancel"].forEach(function (ev) {
+      btn.addEventListener(ev, stopHold);
+    });
+    btn.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+    btn.addEventListener("click", function (e) {
+      if (e.detail === 0) tapOnce();   /* teclado: Enter/Espacio */
+    });
+  })();
+
+  /* ---------------- En vivo automático ---------------- */
+  var autoOn = false, autoTimer = null;
+  var viewers = 128;
+  function scheduleAuto() {
+    if (!autoOn) return;
+    autoTimer = setTimeout(function () {
+      if (!autoOn) return;
+      var name = pick(RANDOM_NAMES);
+      var roll = Math.random();
+      /* Tabla final: rosa y cono frecuentes, Heart Me frecuente, dona ocasional, lluvia rara */
+      if (roll < .38) giftRosa(name);
+      else if (roll < .66) giftCono(name);
+      else if (roll < .90) giftHeartMe(name);
+      else if (roll < .98) giftDona(name);
+      else giftLluvia(name);
+      /* el público también toca corazones gratis */
+      addHearts(Math.round(rand(4, 15)));
+      for (var hi = 0; hi < 3; hi++) spawnHeartParticle();
+      viewers = clamp(viewers + Math.round(rand(-6, 16)), 64, 2400);
+      document.getElementById("viewers").textContent = viewers;
+      scheduleAuto();
+    }, rand(2200, 4600));
+  }
+  var autoBtn = document.getElementById("autoBtn");
+  autoBtn.addEventListener("click", function () {
+    ensureAudio();
+    autoOn = !autoOn;
+    autoBtn.setAttribute("aria-pressed", String(autoOn));
+    document.getElementById("autoLabel").textContent = autoOn
+      ? "En vivo simulado activo · tocar para pausar"
+      : "Simular en vivo: donaciones automáticas";
+    if (autoOn) {
+      pushFeed("El en vivo simulado empezó · los regalos llegan solos");
+      scheduleAuto();
+    } else {
+      clearTimeout(autoTimer);
+      pushFeed("En vivo simulado en pausa");
+    }
+  });
+
+  /* Espectadores que respiran un poco aunque no haya auto */
+  setInterval(function () {
+    if (!autoOn) viewers = clamp(viewers + Math.round(rand(-3, 4)), 90, 320);
+    document.getElementById("viewers").textContent = viewers;
+  }, 4000);
+
+  /* ---------------- Sonido on/off y reinicio ---------------- */
+  var soundBtn = document.getElementById("soundBtn");
+  soundBtn.addEventListener("click", function () {
+    soundOn = !soundOn;
+    soundBtn.classList.toggle("muted", !soundOn);
+    soundBtn.setAttribute("aria-pressed", String(soundOn));
+    soundBtn.setAttribute("aria-label", soundOn ? "Silenciar efectos de sonido" : "Activar efectos de sonido");
+    if (soundOn) { ensureAudio(); soundFirefly(); }
+  });
+
+  var musicBtn = document.getElementById("musicBtn");
+  musicBtn.addEventListener("click", function () {
+    if (musicOn) {
+      stopMusic();
+      musicBtn.setAttribute("aria-pressed", "false");
+      musicBtn.setAttribute("aria-label", "Encender música de ambiente");
+      pushFeed("Música de ambiente apagada");
+    } else if (startMusic()) {
+      musicBtn.setAttribute("aria-pressed", "true");
+      musicBtn.setAttribute("aria-label", "Apagar música de ambiente");
+      pushFeed("Música de ambiente encendida · suavecito, de fondo");
+    }
+  });
+
+  document.getElementById("resetBtn").addEventListener("click", function () {
+    fireflies = []; donorFrogs = []; frogQueue = []; particles = []; ripples = []; shootingStars = [];
+    heartParticles = []; heartsTotal = 0; pondGlow = 0; moonBoost = 0;
+    ambient = [];
+    for (var ai = 0; ai < 20; ai++) spawnAmbient();
+    stats = {}; totalEaten = 0; totalCoins = 0;
+    updateHeartsHud();
+    seedPond();
+    pushFeed("Estanque reiniciado · la noche vuelve a empezar");
+    refreshStats();
+  });
+
+  /* ============================================================
+     MODO EN VIVO (?vivo=1): conexión con los regalos reales de TikTok
+     ============================================================ */
+
+  /* ---- Filtro de nombres: groserías fuertes ES/EN → «Amigo del estanque» ---- */
+  var BAD_WORDS = [
+    "puta", "puto", "pendejo", "pendeja", "mierda", "coño", "joder", "cabron",
+    "maricon", "verga", "chinga", "culero", "culera", "perra", "zorra",
+    "gilipollas", "cojones", "mamahuevo", "porno",
+    "fuck", "motherfucker", "shit", "bitch", "asshole", "dick", "cock",
+    "pussy", "cunt", "whore", "slut", "bastard", "nigger", "nigga", "faggot"
+  ];
+  function normalizeForFilter(s) {
+    return s.toLowerCase()
+      .replace(/ñ/g, "ny")
+      .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+      .replace(/0/g, "o").replace(/1/g, "i").replace(/3/g, "e")
+      .replace(/4/g, "a").replace(/5/g, "s").replace(/7/g, "t")
+      .replace(/@/g, "a").replace(/\$/g, "s").replace(/!/g, "i");
+  }
+  function collapseRepeats(s) { return s.replace(/(.)\1+/g, "$1"); }
+  var BAD_COLLAPSED = BAD_WORDS.map(function (w) {
+    return collapseRepeats(normalizeForFilter(w).replace(/[^a-z]/g, ""));
+  });
+  function hasBadWord(name) {
+    var norm = normalizeForFilter(name);
+    var tokens = norm.split(/[^a-z]+/).filter(Boolean);
+    var compact = norm.replace(/[^a-z]/g, "");
+    var candidates = tokens.concat(compact ? [compact] : []);
+    for (var i = 0; i < candidates.length; i++) {
+      var c = collapseRepeats(candidates[i]);
+      for (var j = 0; j < BAD_COLLAPSED.length; j++) {
+        var bad = BAD_COLLAPSED[j];
+        if (c === bad || c.indexOf(bad) === 0 || c.slice(-bad.length) === bad) return true;
+      }
+    }
+    return false;
+  }
+  function cleanName(raw) {
+    var name = String(raw == null ? "" : raw)
+      .replace(/[\u0000-\u001f\u007f]/g, "")
+      .replace(/\s+/g, " ").trim();
+    name = Array.from(name).slice(0, 16).join("").trim();
+    if (!name || hasBadWord(name)) return "Amigo del estanque";
+    return name;
+  }
+
+  /* ---- Eventos que llegan del relay ---- */
+  function eventCount(ev, cap) {
+    var n = Math.floor(Number(ev.count));
+    if (!isFinite(n) || n < 1) n = 1;
+    return Math.min(n, cap);
+  }
+  function handleGiftEvent(ev) {
+    var name = cleanName(ev.user);
+    var total = Math.floor(Number(ev.count));
+    if (!isFinite(total) || total < 1) total = 1;
+    total = Math.min(total, 1000);
+    var shown, i;
+
+    switch (ev.gift) {
+      case "rose":
+        shown = Math.min(total, 10);           /* tope anti-saturación por combo */
+        for (i = 0; i < shown; i++) {
+          (function (i) {
+            setTimeout(function () {
+              giftRosa(name, 1, i === 0 ? total : -1);
+            }, i * 160);
+          })(i);
+        }
+        if (total > shown) { registerGift(name, total - shown); refreshStats(); }
+        break;
+      case "icecream":
+        shown = Math.min(total, 5);
+        for (i = 0; i < shown; i++) giftCono(name);
+        if (total > shown) { registerGift(name, total - shown); refreshStats(); }
+        break;
+      case "heartme":
+        shown = Math.min(total, 5);
+        for (i = 0; i < shown; i++) giftHeartMe(name);
+        if (total > shown) { registerGift(name, (total - shown) * 5); refreshStats(); }
+        break;
+      case "doughnut":
+        shown = Math.min(total, 3);
+        for (i = 0; i < shown; i++) giftDona(name);
+        if (total > shown) { registerGift(name, (total - shown) * 30); refreshStats(); }
+        break;
+      case "handhearts":
+        giftLluvia(name, 100 * total);         /* una lluvia por evento, monedas completas */
+        break;
+      default: { /* "other" o regalo no mapeado: efecto según monedas */
+        var coins = Math.floor(Number(ev.coins));
+        if (!isFinite(coins) || coins < 1) coins = total;
+        coins = Math.min(coins, 100000);
+        if (coins >= 100) giftLluvia(name, coins);
+        else if (coins >= 30) giftDona(name, coins);
+        else if (coins >= 5) giftHeartMe(name, coins);
+        else giftRosa(name, coins);
+        break;
+      }
+    }
+  }
+  function handleLiveEvent(ev) {
+    if (!ev || typeof ev.type !== "string") return;
+    if (ev.type === "gift") {
+      handleGiftEvent(ev);
+    } else if (ev.type === "like") {
+      var n = eventCount(ev, 10000);
+      addHearts(n);
+      var particlesToSpawn = Math.min(8, Math.max(1, Math.ceil(n / 10)));
+      for (var i = 0; i < particlesToSpawn; i++) spawnHeartParticle();
+    } else if (ev.type === "follow") {
+      var name = cleanName(ev.user);
+      spawnAmbient(true);
+      spawnHeartParticle(); spawnHeartParticle();
+      bell(pick(PENTA), 0, .07);
+      pushFeed("¡Gracias por seguirnos, <b>" + esc(name) + "</b>! Una luciérnaga de bienvenida brilla para ti",
+               "Gracias por seguirnos, " + name + ".");
+    }
+    /* cualquier otro tipo se ignora en silencio */
+  }
+
+  /* ---- Conexión WebSocket con el relay (reconecta sola) ---- */
+  var RELAY_URL = "wss://estanque-relay.iasincodigo32.workers.dev/ws";
+  var relaySocket = null, relayRetryMs = 1000, relayTimer = null;
+  function setConnStatus(state) {
+    var el = document.getElementById("connStatus");
+    var text = document.getElementById("connStatusText");
+    el.className = "conn-status" + (state === "connected" ? " connected"
+      : state === "reconnecting" ? " reconnecting" : "");
+    text.textContent = state === "connected" ? "conectado"
+      : state === "reconnecting" ? "reconectando…" : "conectando…";
+  }
+  function scheduleReconnect() {
+    clearTimeout(relayTimer);
+    relayTimer = setTimeout(connectRelay, relayRetryMs);
+    relayRetryMs = Math.min(relayRetryMs * 2, 15000);
+  }
+  function connectRelay() {
+    setConnStatus(relayRetryMs > 1000 ? "reconnecting" : "connecting");
+    var socket;
+    try {
+      socket = new WebSocket(RELAY_URL);
+    } catch (e) {
+      setConnStatus("reconnecting");
+      scheduleReconnect();
+      return;
+    }
+    relaySocket = socket;
+    socket.onopen = function () {
+      relayRetryMs = 1000;
+      setConnStatus("connected");
+      try { socket.send(JSON.stringify({ type: "hello", role: "pond" })); } catch (e) {}
+      pushFeed("Conectado · los regalos de TikTok llegarán solos al estanque");
+    };
+    socket.onmessage = function (msg) {
+      var ev = null;
+      try { ev = JSON.parse(msg.data); } catch (e) { return; }
+      handleLiveEvent(ev);
+    };
+    socket.onclose = function () {
+      if (relaySocket === socket) relaySocket = null;
+      setConnStatus("reconnecting");
+      scheduleReconnect();
+    };
+    socket.onerror = function () {
+      try { socket.close(); } catch (e) {}
+    };
+  }
+
+  /* ---- Primer toque: sonido + música + pantalla despierta y completa ---- */
+  var soundActivatedAt = 0;
+  function requestWakeLock() {
+    if (navigator.wakeLock && navigator.wakeLock.request) {
+      navigator.wakeLock.request("screen").catch(function () {});
+    }
+  }
+  function requestFullscreen() {
+    try {
+      if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+        var p = document.documentElement.requestFullscreen();
+        if (p && p.catch) p.catch(function () {});
+      }
+    } catch (e) {}
+  }
+  function activateSound() {
+    if (soundActivated) return;
+    soundActivated = true;
+    soundActivatedAt = Date.now();
+    ensureAudio();
+    if (startMusic()) {
+      musicBtn.setAttribute("aria-pressed", "true");
+      musicBtn.setAttribute("aria-label", "Apagar música de ambiente");
+    }
+    document.getElementById("tapSound").hidden = true;
+    requestWakeLock();
+    requestFullscreen();
+    pushFeed("Sonido activado · música de ambiente encendida, suavecito");
+  }
+  if (vivoMode) {
+    document.addEventListener("pointerdown", activateSound);
+    /* el click que sigue al primer toque no debe apagar lo que se acaba de encender */
+    [musicBtn, soundBtn].forEach(function (btn) {
+      btn.addEventListener("click", function (e) {
+        if (Date.now() - soundActivatedAt < 700) e.stopImmediatePropagation();
+      }, true);
+    });
+    document.addEventListener("visibilitychange", function () {
+      if (document.visibilityState === "visible" && soundActivated) requestWakeLock();
+    });
+    window.addEventListener("online", function () {
+      if (!relaySocket) { clearTimeout(relayTimer); relayRetryMs = 1000; connectRelay(); }
+    });
+  }
+
+  /* ---------------- Semilla inicial ---------------- */
+  function seedPond() {
+    ["Luna_07", "Milo", "Sofi.R", "Nico", "Valen"].forEach(function (name, i) {
+      ensureDonor(name).coins += 1;
+      ensureDonor(name).gifts += 1;
+      totalCoins += 1;
+      spawnFirefly(name, { x: W * (.18 + i * .16), y: H * rand(.3, .52) });
+    });
+  }
+  if (vivoMode) {
+    /* En vivo de verdad: sin donadores de mentira; las listas nacen vacías
+       y se llenan con los regalos reales que lleguen por la conexión. */
+    var badgeNote = document.getElementById("liveBadgeNote");
+    badgeNote.textContent = "";
+    badgeNote.style.display = "none";
+    document.getElementById("tapSound").hidden = false;
+    refreshStats();
+    updateHeartsHud();
+    pushFeed("El estanque está listo · esperando los regalos del en vivo");
+    connectRelay();
+  } else {
+    seedPond();
+    refreshStats();
+    updateHeartsHud();
+    pushFeed("El estanque ya brilla · manda una <b>rosa</b> y nace tu luciérnaga");
+  }
+
+  /* ============================================================
+     DIBUJO
+     ============================================================ */
+  var mainFrog = { blink: 2, phase: 0 };
+
+  function roundRect(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function drawBackground(t) {
+    /* Cielo */
+    var sky = ctx.createLinearGradient(0, 0, 0, H * .52);
+    sky.addColorStop(0, "#0b1e42");
+    sky.addColorStop(.55, "#14315e");
+    sky.addColorStop(1, "#1d4470");
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, H * .54);
+
+    /* Estrellas */
+    stars.forEach(function (s) {
+      var tw = .45 + .55 * (0.5 + 0.5 * Math.sin(t * 1.6 + s.p));
+      ctx.globalAlpha = tw * .9;
+      ctx.fillStyle = "#eaf4ff";
+      ctx.beginPath(); ctx.arc(s.x * W, s.y * H, s.r, 0, 6.29); ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+
+    /* Luna con halo */
+    var mx = W * .80, my = H * .135, mr = Math.min(W, H) * .062;
+    var haloR = mr * (4.4 + moonBoost * 2.6);
+    var halo = ctx.createRadialGradient(mx, my, mr * .4, mx, my, haloR);
+    halo.addColorStop(0, "rgba(255,240,190," + (.5 + moonBoost * .4) + ")");
+    halo.addColorStop(.4, "rgba(255,240,190," + (.14 + moonBoost * .3) + ")");
+    halo.addColorStop(1, "rgba(255,240,190,0)");
+    ctx.fillStyle = halo;
+    ctx.beginPath(); ctx.arc(mx, my, haloR, 0, 6.29); ctx.fill();
+    ctx.fillStyle = "#fdf3cf";
+    ctx.beginPath(); ctx.arc(mx, my, mr, 0, 6.29); ctx.fill();
+    ctx.fillStyle = "rgba(222,200,140,.55)";
+    [[-.3,-.15,.2],[.25,.3,.15],[.1,-.4,.12],[-.45,.35,.13]].forEach(function (c) {
+      ctx.beginPath(); ctx.arc(mx + c[0] * mr, my + c[1] * mr, c[2] * mr, 0, 6.29); ctx.fill();
+    });
+
+    /* Colinas y siluetas lejanas */
+    ctx.fillStyle = "#10294e";
+    ctx.beginPath();
+    ctx.moveTo(0, H * .50);
+    ctx.quadraticCurveTo(W * .22, H * .415, W * .46, H * .485);
+    ctx.quadraticCurveTo(W * .72, H * .545, W, H * .465);
+    ctx.lineTo(W, H * .56); ctx.lineTo(0, H * .56);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#0d2242";
+    ctx.beginPath();
+    ctx.moveTo(0, H * .535);
+    ctx.quadraticCurveTo(W * .3, H * .47, W * .58, H * .525);
+    ctx.quadraticCurveTo(W * .84, H * .565, W, H * .52);
+    ctx.lineTo(W, H * .60); ctx.lineTo(0, H * .60);
+    ctx.closePath(); ctx.fill();
+
+    /* Agua */
+    var water = ctx.createLinearGradient(0, H * .5, 0, H);
+    water.addColorStop(0, "#1b4a73");
+    water.addColorStop(.35, "#143c63");
+    water.addColorStop(1, "#0a2748");
+    ctx.fillStyle = water;
+    ctx.fillRect(0, H * .52, W, H * .48);
+
+    /* Manchas acuarela sobre el agua */
+    ctx.globalAlpha = .10;
+    [["#6fb7e8", .22, .62, .34], ["#9a7fe0", .78, .7, .3], ["#4fd1c5", .5, .92, .4], ["#ffd97a", .8, .58, .16]]
+      .forEach(function (b) {
+        var g = ctx.createRadialGradient(W * b[1], H * b[2], 4, W * b[1], H * b[2], W * b[3]);
+        g.addColorStop(0, b[0]); g.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.ellipse(W * b[1], H * b[2], W * b[3], W * b[3] * .42, 0, 0, 6.29); ctx.fill();
+      });
+    ctx.globalAlpha = 1;
+
+    /* Reflejo de la luna: líneas temblorosas */
+    ctx.strokeStyle = "rgba(253,240,195,.5)";
+    ctx.lineCap = "round";
+    for (var i = 0; i < 16; i++) {
+      var yy = H * (.545 + i * .026);
+      var wob = Math.sin(t * 2.1 + i * 1.7) * (3 + i * .7);
+      var len = mr * (0.7 + i * .16) * (0.75 + 0.25 * Math.sin(t * 3 + i * 2.3));
+      ctx.lineWidth = 2.4 - i * .07;
+      ctx.globalAlpha = .55 - i * .028;
+      ctx.beginPath();
+      ctx.moveTo(mx + wob - len / 2, yy);
+      ctx.lineTo(mx + wob + len / 2, yy);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+
+    /* Juncos a los lados */
+    drawReeds(W * .035, H * .60, H * .30, t, 1);
+    drawReeds(W * .965, H * .60, H * .34, t + 2, -1);
+    drawReeds(W * .09, H * .565, H * .20, t + 4, 1);
+  }
+
+  function drawReeds(baseX, baseY, height, t, dir) {
+    ctx.strokeStyle = "#123c33";
+    ctx.lineCap = "round";
+    for (var i = 0; i < 7; i++) {
+      var sway = Math.sin(t * .9 + i * 1.3) * 5;
+      var h = height * (0.65 + (i % 4) * .13);
+      var x = baseX + dir * i * 7;
+      ctx.lineWidth = 3.4 - (i % 3) * .7;
+      ctx.beginPath();
+      ctx.moveTo(x, baseY);
+      ctx.quadraticCurveTo(x + dir * 4, baseY - h * .6, x + dir * (6 + i * 2) + sway, baseY - h);
+      ctx.stroke();
+      if (i % 3 === 0) {
+        ctx.fillStyle = "#5a4030";
+        ctx.beginPath();
+        ctx.ellipse(x + dir * (6 + i * 2) + sway, baseY - h - 7, 3.4, 10, dir * .12, 0, 6.29);
+        ctx.fill();
+      }
+    }
+  }
+
+  function drawPad(pad, t) {
+    var x = pad.x * W, y = pad.y * H + Math.sin(t * .8 + pad.x * 9) * 2;
+    var r = pad.r * W;
+    /* sombra / reflejo */
+    ctx.fillStyle = "rgba(4,18,34,.35)";
+    ctx.beginPath(); ctx.ellipse(x, y + r * .22, r * 1.02, r * .34, 0, 0, 6.29); ctx.fill();
+    /* hoja con muesca */
+    var grad = ctx.createRadialGradient(x - r * .3, y - r * .18, r * .1, x, y, r);
+    grad.addColorStop(0, "#4fae7c");
+    grad.addColorStop(.7, "#2f8560");
+    grad.addColorStop(1, "#1f6a4a");
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.ellipse(x, y, r, r * .40, 0, .42, 6.29 - .42);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = "rgba(190,240,205,.35)";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.ellipse(x, y, r * .97, r * .385, 0, .5, 6.29 - .5); ctx.stroke();
+    /* venas */
+    ctx.strokeStyle = "rgba(210,250,220,.28)";
+    ctx.lineWidth = 1.3;
+    for (var i = 0; i < 6; i++) {
+      var ang = .7 + i * .95;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.quadraticCurveTo(
+        x + Math.cos(ang) * r * .55, y + Math.sin(ang) * r * .22,
+        x + Math.cos(ang) * r * .9, y + Math.sin(ang) * r * .36);
+      ctx.stroke();
+    }
+    if (pad.flower) drawLotus(x - r * .42, y - r * .16, r * .30);
+    return { x: x, y: y, r: r };
+  }
+
+  function drawLotus(x, y, s) {
+    var petals = [[-0.85, .25, -.7], [-0.42, -.12, -.35], [0, -.3, 0], [0.42, -.12, .35], [0.85, .25, .7]];
+    petals.forEach(function (p, i) {
+      ctx.save();
+      ctx.translate(x + p[0] * s, y + p[1] * s);
+      ctx.rotate(p[2]);
+      ctx.fillStyle = i === 2 ? "#f9c6dd" : "#f2a7c8";
+      ctx.beginPath();
+      ctx.moveTo(0, s * .55);
+      ctx.quadraticCurveTo(-s * .42, s * .05, 0, -s * .72);
+      ctx.quadraticCurveTo(s * .42, s * .05, 0, s * .55);
+      ctx.fill();
+      ctx.restore();
+    });
+    ctx.fillStyle = "#ffd97a";
+    ctx.beginPath(); ctx.arc(x, y + s * .12, s * .17, 0, 6.29); ctx.fill();
+  }
+
+  function drawFrog(x, y, s, color, opts) {
+    opts = opts || {};
+    var blink = opts.blink, mouth = opts.mouth || 0, squash = opts.squash || 0;
+    var w = s * (1 + squash * .12), h = s * (1 - squash * .14);
+
+    ctx.save();
+    ctx.translate(x, y);
+    /* patitas */
+    ctx.fillStyle = color.body;
+    [-1, 1].forEach(function (side) {
+      ctx.beginPath();
+      ctx.ellipse(side * w * .52, -h * .06, w * .30, h * .16, side * .35, 0, 6.29);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(side * w * .66, h * .05, w * .20, h * .09, side * .15, 0, 6.29);
+      ctx.fill();
+    });
+    /* cuerpo */
+    var grad = ctx.createRadialGradient(-w * .25, -h * .75, w * .15, 0, -h * .35, w * 1.05);
+    grad.addColorStop(0, lighten(color.body));
+    grad.addColorStop(1, color.body);
+    ctx.fillStyle = grad;
+    ctx.beginPath(); ctx.ellipse(0, -h * .38, w * .56, h * .5, 0, 0, 6.29); ctx.fill();
+    /* pancita */
+    ctx.fillStyle = color.belly;
+    ctx.beginPath(); ctx.ellipse(0, -h * .22, w * .34, h * .3, 0, 0, 6.29); ctx.fill();
+    /* bracitos */
+    ctx.strokeStyle = color.body;
+    ctx.lineWidth = s * .13; ctx.lineCap = "round";
+    [-1, 1].forEach(function (side) {
+      ctx.beginPath();
+      ctx.moveTo(side * w * .42, -h * .42);
+      ctx.quadraticCurveTo(side * w * .58, -h * .2, side * w * .46, -h * .02);
+      ctx.stroke();
+    });
+    /* ojos (los de la bebé, más grandes) */
+    var eyeScale = opts.baby ? 1.28 : 1;
+    [-1, 1].forEach(function (side) {
+      var ex = side * w * .27, ey = -h * .86;
+      ctx.fillStyle = color.body;
+      ctx.beginPath(); ctx.arc(ex, ey, w * .185 * eyeScale, 0, 6.29); ctx.fill();
+      if (blink) {
+        ctx.strokeStyle = "#17351f"; ctx.lineWidth = s * .045;
+        ctx.beginPath(); ctx.arc(ex, ey - w * .02, w * .1, .25, Math.PI - .25); ctx.stroke();
+      } else {
+        ctx.fillStyle = "#fff";
+        ctx.beginPath(); ctx.arc(ex, ey, w * .135 * eyeScale, 0, 6.29); ctx.fill();
+        ctx.fillStyle = "#16281c";
+        ctx.beginPath(); ctx.arc(ex + (opts.lookX || 0) * w * .04, ey + (opts.lookY || 0) * w * .04, w * .075 * eyeScale, 0, 6.29); ctx.fill();
+        ctx.fillStyle = "#fff";
+        ctx.beginPath(); ctx.arc(ex - w * .03, ey - w * .04, w * .028, 0, 6.29); ctx.fill();
+      }
+    });
+    /* mejillas */
+    ctx.globalAlpha = .75;
+    ctx.fillStyle = color.cheek;
+    [-1, 1].forEach(function (side) {
+      ctx.beginPath(); ctx.ellipse(side * w * .4, -h * .52, w * .13, h * .075, 0, 0, 6.29); ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+    /* boca */
+    if (mouth > .15) {
+      ctx.fillStyle = "#7c2d3e";
+      ctx.beginPath(); ctx.ellipse(0, -h * .52, w * .15 * mouth + 2, h * .13 * mouth + 1.5, 0, 0, 6.29); ctx.fill();
+      ctx.fillStyle = "#f28ba8";
+      ctx.beginPath(); ctx.ellipse(0, -h * .47, w * .09 * mouth, h * .05 * mouth, 0, 0, 6.29); ctx.fill();
+    } else {
+      ctx.strokeStyle = "#1d4028"; ctx.lineWidth = s * .04; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.arc(0, -h * .58, w * .16, .35, Math.PI - .35); ctx.stroke();
+    }
+    /* lacito de la ranita bebé */
+    if (opts.baby) {
+      var bx = w * .34, by = -h * 1.04;
+      ctx.fillStyle = "#ff6b8f";
+      [-1, 1].forEach(function (side) {
+        ctx.beginPath();
+        ctx.moveTo(bx, by);
+        ctx.quadraticCurveTo(bx + side * w * .3, by - h * .2, bx + side * w * .34, by + h * .02);
+        ctx.quadraticCurveTo(bx + side * w * .28, by + h * .2, bx, by);
+        ctx.fill();
+      });
+      ctx.fillStyle = "#e0456e";
+      ctx.beginPath(); ctx.arc(bx, by, w * .09, 0, 6.29); ctx.fill();
+      ctx.fillStyle = "#ffd1e0";
+      ctx.beginPath(); ctx.arc(bx - w * .03, by - h * .03, w * .03, 0, 6.29); ctx.fill();
+    }
+    /* corona de la rana épica */
+    if (opts.crown) {
+      var cw = w * .62, ch = h * .34, cy = -h * 1.02;
+      ctx.fillStyle = "#ffd94d";
+      ctx.strokeStyle = "#b97e10"; ctx.lineWidth = s * .035; ctx.lineJoin = "round";
+      ctx.beginPath();
+      ctx.moveTo(-cw / 2, cy);
+      ctx.lineTo(-cw / 2, cy - ch * .72);
+      ctx.lineTo(-cw * .22, cy - ch * .34);
+      ctx.lineTo(0, cy - ch);
+      ctx.lineTo(cw * .22, cy - ch * .34);
+      ctx.lineTo(cw / 2, cy - ch * .72);
+      ctx.lineTo(cw / 2, cy);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#ff6b8a";
+      ctx.beginPath(); ctx.arc(0, cy - ch * .3, s * .055, 0, 6.29); ctx.fill();
+      ctx.fillStyle = "#6fd3e7";
+      [-1, 1].forEach(function (side) {
+        ctx.beginPath(); ctx.arc(side * cw * .32, cy - ch * .26, s * .04, 0, 6.29); ctx.fill();
+      });
+    }
+    ctx.restore();
+  }
+  function lighten(hex) {
+    var n = parseInt(hex.slice(1), 16);
+    var r = Math.min(255, (n >> 16) + 46), g = Math.min(255, ((n >> 8) & 255) + 46), b = Math.min(255, (n & 255) + 40);
+    return "rgb(" + r + "," + g + "," + b + ")";
+  }
+
+  function drawNamePill(x, y, text, golden, scale) {
+    ctx.save();
+    ctx.font = "700 " + (11.5 * (scale || 1)) + "px ui-rounded, system-ui, sans-serif";
+    var tw = ctx.measureText(text).width;
+    var pw = tw + 14, ph = 19 * (scale || 1);
+    var px = clamp(x - pw / 2, 4, W - pw - 4);
+    var py = Math.max(4, y - ph);
+    ctx.fillStyle = golden ? "rgba(84,58,4,.62)" : "rgba(6,20,38,.58)";
+    roundRect(px, py, pw, ph, ph / 2); ctx.fill();
+    ctx.strokeStyle = golden ? "rgba(255,217,122,.85)" : "rgba(180,220,255,.4)";
+    ctx.lineWidth = 1;
+    roundRect(px, py, pw, ph, ph / 2); ctx.stroke();
+    ctx.fillStyle = golden ? "#ffeec2" : "#eaf5ff";
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(text, px + pw / 2, py + ph / 2 + .5);
+    ctx.restore();
+  }
+
+  function drawFirefly(f, t, named) {
+    if (f.leaving) {
+      /* sube como estrellita */
+      var fade = clamp(1 - f.riseT / 2.8, 0, 1);
+      var tw = .75 + .25 * Math.sin(t * 9 + f.phase);
+      var sr = 7 * tw + 3;
+      var sGlow = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, sr * 3.2);
+      sGlow.addColorStop(0, "rgba(255,240,180," + (.8 * fade) + ")");
+      sGlow.addColorStop(1, "rgba(255,240,180,0)");
+      ctx.fillStyle = sGlow;
+      ctx.beginPath(); ctx.arc(f.x, f.y, sr * 3.2, 0, 6.29); ctx.fill();
+      ctx.globalAlpha = fade;
+      ctx.fillStyle = "#fff6bf";
+      ctx.beginPath();
+      ctx.moveTo(f.x, f.y - sr);
+      ctx.quadraticCurveTo(f.x, f.y, f.x + sr, f.y);
+      ctx.quadraticCurveTo(f.x, f.y, f.x, f.y + sr);
+      ctx.quadraticCurveTo(f.x, f.y, f.x - sr, f.y);
+      ctx.quadraticCurveTo(f.x, f.y, f.x, f.y - sr);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      return;
+    }
+    var pulse = .72 + .28 * Math.sin(t * 3.2 + f.phase);
+    var born = clamp(f.age / .5, 0, 1);
+    var baseR = (named ? (f.golden ? 4.6 : 4) : 2.6) * born;
+    var glowR = (named ? (f.golden ? 30 : 24) : 13) * pulse * born;
+
+    /* reflejo en el agua */
+    if (f.y < H * .8) {
+      ctx.globalAlpha = .16 * pulse;
+      ctx.fillStyle = f.golden ? "#ffd97a" : "#ffefa3";
+      ctx.beginPath();
+      ctx.ellipse(f.x + Math.sin(t * 2.4 + f.phase) * 3, Math.min(H * .97, f.y + (H * .8 - f.y) * .55 + 26),
+                  glowR * .5, glowR * .16, 0, 0, 6.29);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+
+    var glow = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, glowR);
+    var core = f.golden ? "255,205,80" : "255,238,150";
+    glow.addColorStop(0, "rgba(" + core + "," + (.85 * pulse) + ")");
+    glow.addColorStop(.35, "rgba(" + core + "," + (.32 * pulse) + ")");
+    glow.addColorStop(1, "rgba(" + core + ",0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath(); ctx.arc(f.x, f.y, glowR, 0, 6.29); ctx.fill();
+
+    /* alitas */
+    var flap = Math.sin(t * 26 + f.phase) * .55;
+    ctx.fillStyle = "rgba(230,245,255,.55)";
+    [-1, 1].forEach(function (side) {
+      ctx.save();
+      ctx.translate(f.x, f.y - baseR * .5);
+      ctx.rotate(side * (.7 + flap * .4));
+      ctx.beginPath(); ctx.ellipse(side * baseR * 1.15, 0, baseR * 1.25, baseR * .5, 0, 0, 6.29); ctx.fill();
+      ctx.restore();
+    });
+    /* cuerpecito */
+    ctx.fillStyle = f.golden ? "#b97e10" : "#6b5a2a";
+    ctx.beginPath(); ctx.ellipse(f.x, f.y, baseR * .72, baseR * .95, 0, 0, 6.29); ctx.fill();
+    ctx.fillStyle = f.golden ? "#ffe082" : "#fff6bf";
+    ctx.beginPath(); ctx.arc(f.x, f.y + baseR * .35, baseR * .52, 0, 6.29); ctx.fill();
+
+    if (named) drawNamePill(f.x, f.y - 14, f.name, f.golden, 1);
+  }
+
+  /* ---------------- Actualización ---------------- */
+  function updateFlyer(f, dt, t, named) {
+    f.age += dt;
+    if (f.leaving) {
+      f.riseT += dt;
+      f.y -= dt * 62;
+      f.x += Math.sin(t * 3 + f.phase) * dt * 26;
+      return;
+    }
+    if (f.caught) return;
+    if (named && f.age >= FIREFLY_LIFE && !f.falling) { startRising(f); return; }
+    if (!named && f.lifeLeft != null) {
+      f.lifeLeft -= dt;
+      if (f.lifeLeft <= 0) { startRising(f); return; }
+    }
+    if (f.falling) {
+      f.y += dt * H * .16;
+      f.x += Math.sin(t * 2.6 + f.phase) * dt * 42;
+      if (f.y >= f.fallTargetY) { f.falling = false; f.ty = f.fallTargetY; ripple(f.x, Math.min(H * .94, f.y + 60), 30); }
+      return;
+    }
+    f.retarget -= dt;
+    if (f.retarget <= 0) {
+      f.retarget = rand(2.2, 5);
+      f.tx = rand(W * .08, W * .92);
+      f.ty = rand(H * .2, named ? H * .68 : H * .74);
+    }
+    var dx = f.tx - f.x, dy = f.ty - f.y;
+    var dist = Math.hypot(dx, dy) || 1;
+    var speed = named ? 26 : 17;
+    f.vx += (dx / dist * speed - f.vx) * dt * .7;
+    f.vy += (dy / dist * speed - f.vy) * dt * .7;
+    f.x += (f.vx + Math.sin(t * 2.2 + f.phase) * 9) * dt;
+    f.y += (f.vy + Math.cos(t * 2.7 + f.phase) * 7) * dt;
+    f.x = clamp(f.x, 16, W - 16);
+    f.y = clamp(f.y, H * .14, H * .76);
+  }
+
+  var lastTime = performance.now();
+  var rippleTimer = 1.2;
+
+  function frame(now) {
+    requestAnimationFrame(frame);
+    var dt = clamp((now - lastTime) / 1000, 0, .05);
+    lastTime = now;
+    var t = now / 1000;
+
+    /* actualizar */
+    ambient.forEach(function (f) { updateFlyer(f, dt, t, false); });
+    ambient = ambient.filter(function (f) {
+      return !(f.leaving && (f.riseT > 2.8 || f.y < 18));
+    });
+    pondGlow = Math.max(0, pondGlow - dt * .55);
+    moonBoost = Math.max(0, moonBoost - dt * .22);
+    heartParticles = heartParticles.filter(function (hp) {
+      hp.life += dt;
+      hp.y -= hp.vy * dt;
+      hp.x += Math.sin(t * 3 + hp.sway) * dt * 22;
+      return hp.life < hp.max && hp.y > -24;
+    });
+    fireflies.forEach(function (f) { updateFlyer(f, dt, t, true); });
+    fireflies = fireflies.filter(function (f) {
+      return !(f.leaving && (f.riseT > 2.8 || f.y < 18));
+    });
+    donorFrogs.forEach(function (fr) { updateFrog(fr, dt); });
+    if (donorFrogs.some(function (fr) { return fr.done; })) {
+      donorFrogs = donorFrogs.filter(function (fr) { return !fr.done; });
+      promoteQueue();   /* una se marchó: entra la siguiente en espera */
+    }
+
+    /* lengua: la presa viaja a la boca durante el salto */
+    donorFrogs.forEach(function (fr) {
+      if (fr.state === "jump" && fr.target) {
+        var p = frogPx(fr);
+        var mouthX = p.x, mouthY = p.y - (fr.epic ? 40 : fr.baby ? 19 : 30) + fr.jumpY;
+        var jumpDur = frogDurations(fr).jump;
+        var k = clamp((fr.t - jumpDur * .35) / (jumpDur * .55), 0, 1);
+        if (k > 0) {
+          if (fr.catchFromX == null) { fr.catchFromX = fr.target.x; fr.catchFromY = fr.target.y; }
+          var ease = k * k;
+          fr.target.x = fr.catchFromX + (mouthX - fr.catchFromX) * ease;
+          fr.target.y = fr.catchFromY + (mouthY - fr.catchFromY) * ease;
+        }
+      } else { fr.catchFromX = null; fr.catchFromY = null; }
+    });
+
+    particles = particles.filter(function (p) {
+      p.life += dt;
+      p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 26 * dt;
+      return p.life < p.max;
+    });
+    ripples = ripples.filter(function (r) {
+      r.life += dt; r.r += dt * 44;
+      return r.r < r.max;
+    });
+    shootingStars = shootingStars.filter(function (s) { s.t += dt; return s.t < s.dur; });
+
+    rippleTimer -= dt;
+    if (rippleTimer <= 0) {
+      rippleTimer = rand(1.4, 3.2);
+      ripple(rand(W * .1, W * .9), rand(H * .58, H * .95));
+    }
+    mainFrog.blink -= dt;
+    if (mainFrog.blink < -0.15) mainFrog.blink = rand(2, 4.5);
+
+    /* dibujar */
+    ctx.clearRect(0, 0, W, H);
+    drawBackground(t);
+
+    /* estrellas fugaces */
+    shootingStars.forEach(function (s) {
+      var k = s.t / s.dur;
+      var hx = s.x - k * W * .62, hy = s.y + k * H * .30;
+      var grad = ctx.createLinearGradient(hx, hy, hx + W * .24, hy - H * .115);
+      grad.addColorStop(0, "rgba(255,250,220," + (0.95 * (1 - k)) + ")");
+      grad.addColorStop(1, "rgba(255,250,220,0)");
+      ctx.strokeStyle = grad; ctx.lineWidth = 3; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(hx + W * .24, hy - H * .115); ctx.stroke();
+      var glow = ctx.createRadialGradient(hx, hy, 0, hx, hy, 26);
+      glow.addColorStop(0, "rgba(255,244,200," + (.8 * (1 - k)) + ")");
+      glow.addColorStop(1, "rgba(255,244,200,0)");
+      ctx.fillStyle = glow;
+      ctx.beginPath(); ctx.arc(hx, hy, 26, 0, 6.29); ctx.fill();
+    });
+
+    /* ondas */
+    ripples.forEach(function (r) {
+      ctx.globalAlpha = .32 * (1 - r.r / r.max);
+      ctx.strokeStyle = "#bfe3ff"; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.ellipse(r.x, r.y, r.r, r.r * .34, 0, 0, 6.29); ctx.stroke();
+      ctx.globalAlpha = 1;
+    });
+
+    /* nenúfares traseros, luego delanteros */
+    var padPx = PADS.map(function (pad) { return drawPad(pad, t); });
+
+    /* ranas donadoras (detrás de la principal si comparten hoja) */
+    donorFrogs.forEach(function (fr) {
+      var p = frogPx(fr);
+      var bob = fr.state === "sleep"
+        ? Math.sin(t * 1.4 + fr.hopPhase) * 1.1
+        : Math.sin(t * 1.7 + fr.hopPhase) * 1.6;
+      var crouchDur = frogDurations(fr).crouch;
+      var squash = fr.state === "crouch" ? Math.sin(Math.min(fr.t / crouchDur, 1) * Math.PI) : 0;
+      var size = clamp(W * .1, 38, 54) * (fr.epic ? 1.34 : fr.baby ? .62 : 1);
+
+      ctx.globalAlpha = fr.alpha;
+
+      /* brillo especial de la épica */
+      if (fr.epic) {
+        var pulseE = .7 + .3 * Math.sin(t * 3.4 + fr.hopPhase);
+        var eGlow = ctx.createRadialGradient(p.x, p.y - size * .45 + fr.jumpY, 4,
+                                             p.x, p.y - size * .45 + fr.jumpY, size * 1.55);
+        eGlow.addColorStop(0, "rgba(255,210,90," + (.42 * pulseE) + ")");
+        eGlow.addColorStop(1, "rgba(255,210,90,0)");
+        ctx.fillStyle = eGlow;
+        ctx.beginPath(); ctx.arc(p.x, p.y - size * .45 + fr.jumpY, size * 1.55, 0, 6.29); ctx.fill();
+      }
+
+      /* brillo rosita de la bebé */
+      if (fr.baby) {
+        var bGlow = ctx.createRadialGradient(p.x, p.y - size * .45 + fr.jumpY, 3,
+                                             p.x, p.y - size * .45 + fr.jumpY, size * 1.5);
+        bGlow.addColorStop(0, "rgba(255,150,185,.34)");
+        bGlow.addColorStop(1, "rgba(255,150,185,0)");
+        ctx.fillStyle = bGlow;
+        ctx.beginPath(); ctx.arc(p.x, p.y - size * .45 + fr.jumpY, size * 1.5, 0, 6.29); ctx.fill();
+      }
+
+      /* lengua */
+      if (fr.state === "jump" && fr.target) {
+        var mouthX = p.x, mouthY = p.y - (fr.epic ? 40 : fr.baby ? 19 : 30) + fr.jumpY;
+        var extend = clamp(fr.t / (frogDurations(fr).jump * .32), 0, 1);
+        var tx = mouthX + (fr.target.x - mouthX) * extend;
+        var ty = mouthY + (fr.target.y - mouthY) * extend;
+        ctx.strokeStyle = "#f2789f"; ctx.lineWidth = fr.epic ? 5.5 : fr.baby ? 3.2 : 4.5; ctx.lineCap = "round";
+        ctx.beginPath(); ctx.moveTo(mouthX, mouthY); ctx.lineTo(tx, ty); ctx.stroke();
+        ctx.fillStyle = "#f78fb0";
+        ctx.beginPath(); ctx.arc(tx, ty, fr.epic ? 6.5 : fr.baby ? 4 : 5.5, 0, 6.29); ctx.fill();
+      }
+
+      /* sombra */
+      ctx.fillStyle = "rgba(4,18,34,.3)";
+      ctx.beginPath(); ctx.ellipse(p.x, p.y + 6, size * .58, 9, 0, 0, 6.29); ctx.fill();
+
+      drawFrog(p.x, p.y + bob + fr.jumpY, size, fr.color, {
+        blink: fr.state === "sleep" || fr.blink < 0,
+        mouth: fr.mouth, squash: squash, crown: fr.epic, baby: fr.baby,
+        lookX: fr.target ? Math.sign(fr.target.x - p.x) : 0,
+        lookY: fr.target ? -0.6 : 0
+      });
+
+      /* «Zzz» flotando mientras duerme */
+      if (fr.state === "sleep") {
+        ctx.fillStyle = "#dceeff";
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        for (var zi = 0; zi < 3; zi++) {
+          var zk = ((t * .45 + zi / 3) % 1);
+          ctx.globalAlpha = fr.alpha * (1 - zk) * .95;
+          ctx.font = "800 " + (13 + zi * 5 + zk * 5) + "px ui-rounded, system-ui, sans-serif";
+          ctx.fillText("Z", p.x + size * .42 + zk * 16, p.y - size * .95 - zk * 34);
+        }
+        ctx.globalAlpha = fr.alpha;
+      }
+
+      /* nombre con las mordidas que le quedan */
+      var frogIcon = fr.epic ? "👑 " : fr.baby ? "🍦 " : "🐸 ";
+      var pillText = fr.state === "sleep" || fr.state === "leave"
+        ? frogIcon + fr.name + " · Zzz"
+        : frogIcon + fr.name + " · " + fr.bitesLeft;
+      drawNamePill(p.x, p.y - size * (fr.epic ? 1.62 : fr.baby ? 1.55 : 1.28) + fr.jumpY, pillText, fr.epic, .95);
+
+      ctx.globalAlpha = 1;
+    });
+
+    /* ranita principal de Rain Notes */
+    var mainPad = padPx[4];
+    var breathe = Math.sin(t * 1.9) * 1.8;
+    ctx.fillStyle = "rgba(4,18,34,.32)";
+    ctx.beginPath(); ctx.ellipse(mainPad.x, mainPad.y + 8, 46, 13, 0, 0, 6.29); ctx.fill();
+    drawFrog(mainPad.x, mainPad.y + 4 + breathe * .4, clamp(W * .145, 52, 80),
+      { body: "#3fae8a", belly: "#eaf7e6", cheek: "#ffb3c1" },
+      { blink: mainFrog.blink < 0, mouth: 0, squash: Math.sin(t * 1.9) * .12, lookX: Math.sin(t * .5) * .8, lookY: -.3 });
+
+    /* luciérnagas */
+    ambient.forEach(function (f) { drawFirefly(f, t, false); });
+    fireflies.forEach(function (f) { drawFirefly(f, t, true); });
+
+    /* partículas */
+    particles.forEach(function (p) {
+      ctx.globalAlpha = 1 - p.life / p.max;
+      ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.29); ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+
+    /* corazones que suben desde los toques del público */
+    heartParticles.forEach(function (hp) {
+      var fadeIn = clamp(hp.life / .3, 0, 1);
+      var fadeOut = clamp((hp.max - hp.life) / .7, 0, 1);
+      ctx.save();
+      ctx.globalAlpha = .9 * fadeIn * fadeOut;
+      ctx.translate(hp.x, hp.y);
+      ctx.rotate(Math.sin(t * 2.6 + hp.sway) * .22);
+      var hs = hp.size / 16;
+      ctx.scale(hs, hs);
+      ctx.fillStyle = hp.color;
+      ctx.beginPath();
+      ctx.moveTo(0, 7);
+      ctx.bezierCurveTo(-11, -2, -8, -11, -3.5, -11);
+      ctx.bezierCurveTo(-1, -11, 0, -8.5, 0, -7);
+      ctx.bezierCurveTo(0, -8.5, 1, -11, 3.5, -11);
+      ctx.bezierCurveTo(8, -11, 11, -2, 0, 7);
+      ctx.fill();
+      ctx.restore();
+    });
+    ctx.globalAlpha = 1;
+
+    /* brillo breve cuando los corazones encienden una luciérnaga */
+    if (pondGlow > 0) {
+      var pGlow = ctx.createRadialGradient(W / 2, H * .55, 10, W / 2, H * .55, Math.max(W, H) * .62);
+      pGlow.addColorStop(0, "rgba(255,205,225," + (.30 * pondGlow) + ")");
+      pGlow.addColorStop(.55, "rgba(255,180,210," + (.13 * pondGlow) + ")");
+      pGlow.addColorStop(1, "rgba(255,180,210,0)");
+      ctx.fillStyle = pGlow;
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    /* niebla suave al frente */
+    ctx.globalAlpha = .10;
+    for (var i = 0; i < 3; i++) {
+      var fx = ((t * 9 * (i + 1)) % (W * 1.5)) - W * .25;
+      var fy = H * (.56 + i * .13);
+      var fg = ctx.createRadialGradient(fx, fy, 4, fx, fy, W * .34);
+      fg.addColorStop(0, "#cfe6ff"); fg.addColorStop(1, "rgba(207,230,255,0)");
+      ctx.fillStyle = fg;
+      ctx.beginPath(); ctx.ellipse(fx, fy, W * .34, H * .035, 0, 0, 6.29); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    /* viñeta */
+    var vig = ctx.createRadialGradient(W / 2, H * .45, Math.min(W, H) * .42, W / 2, H * .5, Math.max(W, H) * .78);
+    vig.addColorStop(0, "rgba(0,0,0,0)");
+    vig.addColorStop(1, "rgba(2,8,20,.42)");
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, W, H);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
