@@ -114,7 +114,21 @@
     font-size: 12.5px; font-weight: 700; padding: 7px 11px; border-radius: 999px;
   }
   .viewers svg { width: 15px; height: 15px; }
-  .stage-btns { margin-left: auto; display: flex; gap: 8px; pointer-events: auto; }
+  .stage-btns { margin-left: auto; display: flex; gap: 8px; align-items: center; flex: none; pointer-events: auto; }
+  /* Botón sutil de pantalla completa: se ve pequeño (36px) pero su zona
+     táctil es de 44px gracias al ::after invisible que lo rodea. */
+  .sound-btn.fs-btn {
+    position: relative; width: 36px; height: 36px;
+    border-color: rgba(170,215,255,.22);
+    background: rgba(6, 18, 34, .38);
+    color: rgba(234,245,255,.82);
+  }
+  .fs-btn::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; }
+  .fs-btn svg { width: 17px; height: 17px; }
+  .fs-btn .ico-contract { display: none; }
+  .fs-btn.is-full .ico-expand { display: none; }
+  .fs-btn.is-full .ico-contract { display: block; }
+  .fs-btn[hidden] { display: none; }
   .sound-btn {
     width: 40px; height: 40px; border-radius: 50%;
     border: 1px solid rgba(170,215,255,.35);
@@ -376,6 +390,13 @@
   }
   body.vivo .viewers, body.vivo .stats { display: none; }
   body.vivo .conn-status { display: inline-flex; }
+  /* En teléfonos angostos, la fila superior se aprieta un poco para que
+     quepan la insignia, la conexión y los tres botones sin taparse. */
+  @media (max-width: 400px) {
+    body.vivo .live-row { gap: 6px; }
+    body.vivo .stage-btns { gap: 6px; }
+    body.vivo .conn-status { padding: 7px 8px; }
+  }
 
   @media (prefers-reduced-motion: reduce) {
     .tap-sound, .conn-status .cdot { animation: none; }
@@ -411,6 +432,14 @@
             <path d="M11 5 6 9H3v6h3l5 4V5Z" fill="currentColor" stroke="none"/>
             <path class="waves" d="M15.5 9.5a4 4 0 0 1 0 5M18 7a7.5 7.5 0 0 1 0 10"/>
             <path class="slash" d="m16 9 6 6M22 9l-6 6"/>
+          </svg>
+        </button>
+        <button class="sound-btn fs-btn" id="fullscreenBtn" type="button" aria-pressed="false" aria-label="Pantalla completa" title="Pantalla completa">
+          <svg class="ico-expand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>
+          </svg>
+          <svg class="ico-contract" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 14h6v6M20 10h-6V4M14 10l7-7M10 14l-7 7"/>
           </svg>
         </button>
       </span>
@@ -1453,6 +1482,45 @@
     }
   });
 
+  /* ---------------- Pantalla completa (botón sutil) ----------------
+     Entra/sale con la API real del navegador (con prefijo webkit donde
+     hace falta). Si el navegador no la soporta, el botón se oculta solo.
+     requestFullscreen() se define más abajo, junto al modo en vivo. */
+  var fullscreenBtn = document.getElementById("fullscreenBtn");
+  function isFullscreen() {
+    return !!(document.fullscreenElement || document.webkitFullscreenElement);
+  }
+  function syncFullscreenBtn() {
+    var full = isFullscreen();
+    fullscreenBtn.classList.toggle("is-full", full);
+    fullscreenBtn.setAttribute("aria-pressed", String(full));
+    var label = full ? "Salir de pantalla completa" : "Pantalla completa";
+    fullscreenBtn.setAttribute("aria-label", label);
+    fullscreenBtn.title = label;
+  }
+  var fsSupported = !!(document.documentElement.requestFullscreen ||
+                       document.documentElement.webkitRequestFullscreen);
+  if (!fsSupported) {
+    fullscreenBtn.hidden = true;
+  } else {
+    fullscreenBtn.addEventListener("click", function () {
+      if (isFullscreen()) {
+        var exit = document.exitFullscreen || document.webkitExitFullscreen;
+        if (exit) {
+          try {
+            var p = exit.call(document);
+            if (p && p.catch) p.catch(function () {});
+          } catch (e) {}
+        }
+      } else {
+        requestFullscreen();
+      }
+    });
+    document.addEventListener("fullscreenchange", syncFullscreenBtn);
+    document.addEventListener("webkitfullscreenchange", syncFullscreenBtn);
+    syncFullscreenBtn();
+  }
+
   document.getElementById("resetBtn").addEventListener("click", function () {
     fireflies = []; donorFrogs = []; frogQueue = []; particles = []; ripples = []; shootingStars = [];
     heartParticles = []; heartsTotal = 0; pondGlow = 0; moonBoost = 0;
@@ -1637,6 +1705,7 @@
 
   /* ---- Primer toque: sonido + música + pantalla despierta y completa ---- */
   var soundActivatedAt = 0;
+  var fsRetryPending = false;
   function requestWakeLock() {
     if (navigator.wakeLock && navigator.wakeLock.request) {
       navigator.wakeLock.request("screen").catch(function () {});
@@ -1644,8 +1713,11 @@
   }
   function requestFullscreen() {
     try {
-      if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
-        var p = document.documentElement.requestFullscreen();
+      if (isFullscreen()) return;
+      var el = document.documentElement;
+      var req = el.requestFullscreen || el.webkitRequestFullscreen;
+      if (req) {
+        var p = req.call(el);
         if (p && p.catch) p.catch(function () {});
       }
     } catch (e) {}
@@ -1662,12 +1734,20 @@
     document.getElementById("tapSound").hidden = true;
     requestWakeLock();
     requestFullscreen();
+    /* Si el navegador no aceptó la pantalla completa en el pointerdown,
+       se reintenta una sola vez en el click que sigue a ese primer toque. */
+    fsRetryPending = true;
     pushFeed("Sonido activado · música de ambiente encendida, suavecito");
   }
   if (vivoMode) {
     document.addEventListener("pointerdown", activateSound);
+    document.addEventListener("click", function () {
+      if (!fsRetryPending) return;
+      fsRetryPending = false;
+      if (Date.now() - soundActivatedAt < 900 && !isFullscreen()) requestFullscreen();
+    });
     /* el click que sigue al primer toque no debe apagar lo que se acaba de encender */
-    [musicBtn, soundBtn].forEach(function (btn) {
+    [musicBtn, soundBtn, fullscreenBtn].forEach(function (btn) {
       btn.addEventListener("click", function (e) {
         if (Date.now() - soundActivatedAt < 700) e.stopImmediatePropagation();
       }, true);
